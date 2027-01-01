@@ -93,6 +93,8 @@ function tour(){
   <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
   ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(v.p.name)}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
 }
+// iOS impose sa largeur aux champs d'heure : le cadre est porté par une boîte qui, elle, respecte la colonne
+const box=(type,html)=>type==='time'?`<span class="tm">${html}</span>`:html;
 const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}${f.approx?`<small>${f.hint?esc(f.hint)+' : ':''}${f.approx==='commune'?'rue':'numéro'} absent${f.approx==='commune'?'e':''} de la base, position approchée</small>`:''}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${o.lat!=null?`<p class="soft" id="located">${o.approx?'Position approchée : '+APPROX[o.approx]:'Adresse localisée'}</p>`:''}`;
 // Classement A à Z sans tenir compte de la civilité : « Mme Aubry » est à A
 const sortName=p=>p.name.trim().replace(/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i,'');
@@ -102,7 +104,7 @@ function patients(){
   const d=draft;
   $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
-  <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="row">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label><input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}"></div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
+  <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="fields">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}">`)}</div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
   <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>`;
@@ -111,7 +113,7 @@ let home=null,backup='';
 function settings(){
   home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
-  <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
+  <h2>Calcul</h2><div class="fields">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label>${box(t,`<input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}">`)}</div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
   <h2>Carte en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Désactivée, la carte disparaît et aucune photo aérienne n’est chargée.</p>
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
