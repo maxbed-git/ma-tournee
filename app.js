@@ -89,6 +89,7 @@ function settings(){
   home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h',true)}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
+  <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, et « Y aller » transmet l’adresse à Google Maps ou Waze. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
@@ -97,6 +98,7 @@ const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,
 function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
 function draw(){
+  document.documentElement.dataset.mode=S.theme||'auto';
   ({tour,patients,cotation,actes,settings})[tab]();
   $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
 }
@@ -137,6 +139,7 @@ const A={
   cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
+  theme:v=>{S.theme=v;save();draw()},
   zone:v=>{S.zone=+v;save();draw()},
   geo,pick:v=>{const o=target(),f=found[v];Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});delete o.gps;found=null;msg='';draw()},
   go:v=>{going=going===v?null:v;draw()},
