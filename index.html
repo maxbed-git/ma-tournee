@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Ma tournée infirmière</title>
+<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma tournée">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1c1e);--ink:light-dark(#1c1c1e,#f2f2f7);--soft:light-dark(#5f5f66,#a9a9b0);--band:light-dark(#f4f4f6,#121214);--zone:light-dark(#efeff2,#2e2e32);--line:light-dark(#d6d6db,#3d3d42);--hot:light-dark(#b3261e,#ff8f86);--go:light-dark(#2b5c8a,#8fbce6);--on:light-dark(#fff,#15202b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+header{background:var(--band);border-bottom:1px solid var(--line);padding:20px 16px 16px}
+.in,main{max-width:760px;margin:auto}main{padding:16px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:22px;margin:24px 0 8px}p{margin:8px 0}
+.soft{color:var(--soft);font-size:14px}.hot{color:var(--hot);font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;padding:8px 16px;background:var(--zone);color:var(--ink);font-weight:600;cursor:pointer}
+button.main{background:var(--go);color:var(--on)}button:disabled{opacity:.35}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+label{display:block;font-size:14px;font-weight:600;margin-top:12px}
+.days{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding:3px}
+.days button{flex:none;background:var(--bg);border:1px solid var(--line);font-weight:500}.days button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+#map svg{display:block;width:100%;height:230px;margin-top:10px}
+.sum{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:8px}.sum b{font-size:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+ol{list-style:none;padding:0;margin:8px 0}
+.v{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.v time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.v.done{opacity:.55}
+.v strong{font-size:18px}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.acts button,.acts a{padding:8px 12px;font-size:15px}
+.acts a{display:inline-flex;align-items:center;min-height:44px;border-radius:8px;background:var(--zone);color:var(--ink);font-weight:600;text-decoration:none}
+.gap{padding:10px 14px;background:var(--zone);border-radius:10px;margin:8px 0;font-size:14px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:220px;background:none}nav button{color:var(--soft)}nav button[aria-current=page]{color:var(--go)}
+.wd{display:flex;gap:4px}.wd button{flex:1;padding:0}.wd button[aria-pressed=true]{background:var(--soft);color:var(--bg)}
+.pass{background:var(--zone);border-radius:12px;padding:4px 12px 12px;margin-top:10px}
+.found button{display:block;width:100%;text-align:start;margin-top:6px}
+.tag{font-size:13px;font-weight:600;border:1px solid var(--soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.acts button[aria-pressed=true]{background:var(--soft);color:var(--bg)}.choice a{flex:1;justify-content:center;background:var(--bg);border:1px solid var(--go);color:var(--go)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}.off strong,.off strong~*,.off .top~div:not(.acts){opacity:.6}.off .sw{opacity:1!important}
+.sw{flex:none;display:flex;align-items:center;gap:8px;background:none;padding:0;font-size:15px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--soft);padding:3px}.sw i::after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg)}.sw[aria-checked=true] i{background:var(--go)}.sw[aria-checked=true] i::after{margin-left:20px}
+#toast{position:fixed;left:16px;right:16px;bottom:84px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#toast button{flex:none}#toast[hidden]{display:none}
+</style></head><body>
+<header><div class="in" id="head"></div></header><main id="app"></main>
+<nav id="nav" aria-label="Sections"></nav><div id="toast" role="status" hidden></div>
+<script src="planner.js"></script><script src="app.js"></script>
+</body></html>

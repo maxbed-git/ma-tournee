@@ -1,1 +1,25 @@
-# ma-tournee
+# Ma tournée infirmière
+
+Application web installable sur iPhone : elle calcule l'ordre de passage d'une journée de soins à domicile.
+
+## Installer sur l'iPhone
+
+1. Ouvrir l'adresse de l'application dans Safari.
+2. Toucher Partager, puis « Sur l'écran d'accueil ».
+3. L'ouvrir ensuite toujours depuis son icône.
+
+## Mettre en ligne avec GitHub Pages
+
+Settings > Pages > Source : « Deploy from a branch », branche `main`, dossier `/ (root)`.
+
+## Données
+
+Ce dépôt ne contient que le code et des patients fictifs. Les fiches saisies restent dans le navigateur de l'appareil. Ne jamais ajouter ici une sauvegarde exportée depuis l'application.
+
+La recherche d'adresses envoie uniquement l'adresse saisie au service de géocodage de l'IGN (data.geopf.fr).
+
+## Fichiers
+
+- `planner.js` : calcul de l'ordre de passage
+- `app.js` : écrans et enregistrement
+- `sw.js` : fonctionnement hors ligne

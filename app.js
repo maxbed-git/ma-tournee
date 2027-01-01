@@ -1,0 +1,171 @@
+{
+const $=s=>document.querySelector(s),KEY='tournee-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const mins=s=>{if(!s)return null;const [h,m]=s.split(':');return h*60+ +m};
+const hm=t=>{t=Math.round(t);return `${Math.floor(t/60)%24}:${String(t%60).padStart(2,'0')}`};
+const span=t=>t<60?`${Math.round(t)} min`:`${Math.floor(t/60)} h ${String(Math.round(t%60)).padStart(2,'0')}`;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const WD=['D','L','M','M','J','V','S'],WN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const ALL=[0,1,2,3,4,5,6];
+const P=(name,address,lat,lon,days,...passes)=>({id:uid(),name,address,lat,lon,days,note:'',sample:true,passes:passes.map(([care,dur,from,to])=>({id:uid(),care,dur,from,to}))});
+const samples=()=>({home:{address:'Place Graslin, Nantes',lat:47.2130,lon:-1.5627},start:'06:45',speed:25,park:4,days:{},patients:[
+ P('Mme Lucas','Rue Paul-Bellamy, Nantes',47.2255,-1.5565,ALL,['Glycémie et insuline',10,'07:00','07:45'],['Glycémie et insuline',10,'18:30','19:30']),
+ P('M. Ferrand','Quai de la Fosse, Nantes',47.2095,-1.5670,ALL,['Prise de sang à jeun',10,'07:00','08:30']),
+ P('Mme Aubry','Boulevard des Anglais, Nantes',47.2275,-1.5760,ALL,['Toilette et aide au lever',35,'08:00','10:00']),
+ P('M. Keller','Rue du Maréchal-Joffre, Nantes',47.2200,-1.5455,ALL,['Pansement',25,'','']),
+ P('Mme Sorel','Boulevard Ernest-Dalby, Nantes',47.2235,-1.5330,ALL,['Injection d’anticoagulant',10,'','12:00']),
+ P('M. Diallo','Chaussée de la Madeleine, Nantes',47.2095,-1.5480,ALL,['Préparation du pilulier',15,'',''])]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+S=S||samples();
+let saveOk=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch{saveOk=false}};
+let going=null,busy=false,tab='tour',date=iso(new Date()),draft=null,found=null,msg='',undo=null,timer;
+const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,7000)};
+const change=(t,f)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()})};
+const dayOf=k=>{const [y,m,d]=k.split('-');return new Date(y,m-1,d)};
+const day=()=>S.days[date]??={order:[],done:{},skip:[]};
+const opt=()=>({speed:+S.speed||25,park:+S.park||0});
+const visits=()=>S.patients.filter(p=>p.days.includes(dayOf(date).getDay())).flatMap(p=>p.passes.filter(x=>!p.off||day().done[x.id]!=null).map(x=>({id:x.id,p,address:p.address,prio:!!p.prio&&(x===p.passes[0]||!!x.from),care:x.care,lat:p.lat,lon:p.lon,dur:+x.dur||10,from:mins(x.from),to:mins(x.to)})));
+function plan(force){
+  const D=day(),all=visits(),act=all.filter(v=>!D.skip.includes(v.id)),by=new Map(act.map(v=>[v.id,v]));
+  const done=act.filter(v=>D.done[v.id]!=null).sort((a,b)=>D.done[a.id]-D.done[b.id]),todo=act.filter(v=>D.done[v.id]==null);
+  const last=done.at(-1);let t=last?D.done[last.id]:mins(S.start)??420;const pos=last||S.home;
+  let list=D.order.map(i=>by.get(i)).filter(v=>v&&D.done[v.id]==null);
+  if(force||list.length!==todo.length){list=Planner.optimize(todo,t,pos,S.home,opt());D.order=list.map(v=>v.id);save()}
+  if(!last&&list[0]?.from!=null)t=Math.max(t,list[0].from-Planner.travel(pos,list[0],opt()));
+  return {D,done,list,skipped:all.filter(v=>D.skip.includes(v.id)),start:t,r:Planner.simulate(list,t,pos,S.home,opt()),last};
+}
+function mapSvg(pl){
+  const num=[...pl.done,...pl.list].map((v,i)=>[v,i+1]).filter(([v])=>v.lat!=null),pts=[S.home,...num.map(x=>x[0])];if(!num.length)return '';
+  const W=Math.min(760,document.documentElement.clientWidth)-32,H=230,m=24,c=Math.cos(S.home.lat*Math.PI/180);
+  const X=pts.map(p=>p.lon*c),Y=pts.map(p=>-p.lat),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+  const k=Math.min((W-2*m)/(x1-x0||1e-4),(H-2*m)/(y1-y0||1e-4));
+  const q=pts.map((_,i)=>[W/2+(X[i]-(x0+x1)/2)*k,H/2+(Y[i]-(y0+y1)/2)*k]);
+  const seen=new Map();q.slice(1).forEach((p,i)=>{const s=p.map(n=>n.toFixed(0)).join();seen.set(s,[...(seen.get(s)||[]),num[i][1]])});
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan schématique de la tournée"><polyline points="${[...q,q[0]].map(p=>p.join()).join(' ')}" fill="none" stroke="var(--soft)" stroke-width="2" stroke-linejoin="round"/>${
+   [...seen].map(([s,n])=>{const [x,y]=s.split(',').map(Number),l=n.join('·'),w=Math.max(28,l.length*9+12),ok=n.every(i=>i<=pl.done.length);return `<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="${ok?'var(--line)':'var(--bg)'}" stroke="var(--soft)"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)">${l}</text>`}).join('')
+  }<path d="M${q[0][0]-15} ${q[0][1]+1}l15-14 15 14h-4v12h-22v-12z" fill="var(--go)"/></svg>`;
+}
+const goBtn=id=>`<button data-a="go" data-v="${id}" aria-expanded="${going===id}">Y aller</button>`;
+const goTo=(id,p)=>{
+  if(going!==id)return '';
+  const q=encodeURIComponent(p.address||`${p.lat},${p.lon}`);
+  const waze=p.lat!=null&&!p.sample?`ll=${p.lat}%2C${p.lon}`:`q=${q}`;
+  return `<div class="acts choice"><a href="https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?${waze}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>`;
+};
+function tour(){
+  const today=iso(new Date()),now=new Date(),pl=plan(),{r,done,list,D}=pl,n=done.length+list.length;
+  const days=ALL.map(i=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return [iso(d),i?d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}):'Aujourd’hui']});
+  $('#head').innerHTML=`<h1>Tournée de ${WN[dayOf(date).getDay()]}</h1><div class="days">${days.map(([k,l])=>`<button data-a="day" data-v="${k}" aria-pressed="${k===date}">${l}</button>`).join('')}</div>
+  <div id="map">${mapSvg(pl)}</div>${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
+  const missing=[...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
+  const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div><strong>${i+1}. ${esc(v.p.name)}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}<div>${esc(v.care)}</div><div class="soft">${esc(v.p.address)}</div>${v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
+    s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}
+    <div class="acts">${date===today?`<button data-a="done" data-v="${v.id}">Fait</button>`:''}${goBtn(v.id)}<button data-a="up" data-v="${v.id}" aria-label="Avancer" ${list[0]===v?'disabled':''}>↑</button><button data-a="down" data-v="${v.id}" aria-label="Reculer" ${list.at(-1)===v?'disabled':''}>↓</button><button data-a="skip" data-v="${v.id}">Retirer</button></div>${goTo(v.id,v.p)}`
+    :`<div class="acts"><button data-a="undone" data-v="${v.id}">Pas encore fait</button></div>`}</div></li>`;
+  $('#app').innerHTML=`${S.patients.some(p=>p.sample)?'<p class="soft">Patients fictifs, positions approximatives. <button data-a="wipe">Effacer les exemples</button></p>':''}
+  ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
+  ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(p.name)).join(', ')}</p>`:''}
+  ${n?`<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
+  <ol>${done.map((v,i)=>item(v,i)).join('')}${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
+  <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
+  ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(v.p.name)}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
+}
+const locate=(o,pre,gps)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${gps?`<label for="${pre}gps">Position (latitude, longitude)</label><input id="${pre}gps" data-f="gps" inputmode="text" placeholder="47.2130, -1.5627" value="${esc(o.gps??(o.lat!=null?`${o.lat}, ${o.lon}`:''))}">`:o.lat!=null?'<p class="soft" id="located">Adresse localisée</p>':''}`;
+function patients(){
+  $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
+  if(!draft){$('#app').innerHTML=`<button class="main" data-a="new">Ajouter un patient</button><ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||!!b.prio-!!a.prio).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong>${esc(p.name)}</strong><button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button></div><div>${p.passes.map(x=>esc(x.care)+(x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'')).join('<br>')}</div><div class="soft">${esc(p.address)} · ${p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${goBtn(p.id)}<button data-a="edit" data-v="${p.id}">Modifier</button><button data-a="del" data-v="${p.id}">Supprimer</button></div>${goTo(p.id,p)}</div></li>`).join('')}</ol>`;return}
+  const d=draft;
+  $('#app').innerHTML=`<label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
+  <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
+  <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="row">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label><input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}"></div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
+  <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
+  <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>`;
+}
+let home=null,backup='';
+function settings(){
+  home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
+  $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h',true)}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
+  <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, et « Y aller » transmet l’adresse à Google Maps ou Waze. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
+}
+function draw(){
+  ({tour,patients,settings})[tab]();
+  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
+}
+const target=()=>tab==='settings'?home:draft;
+function readGps(o){
+  if(o.gps==null)return true;if(!o.gps.trim()){o.lat=o.lon=null;delete o.gps;return true}
+  const m=o.gps.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(!m||Math.abs(m[1])>90||Math.abs(m[2])>180){msg='Position illisible. Exemple attendu : 47.2130, -1.5627';return false}
+  o.lat=+m[1];o.lon=+m[2];delete o.gps;return true;
+}
+async function search(q){
+  const r=await fetch('https://data.geopf.fr/geocodage/search?limit=5&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw Error('geocodage');
+  return (await r.json()).features.map(f=>({label:f.properties.label,score:f.properties.score??0,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+}
+async function geo(){
+  const o=target(),q=o.address.trim();found=null;
+  if(q.length<3){msg='Saisissez d’abord une adresse.';return draw()}
+  msg='Recherche…';draw();
+  try{
+    const f=await search(q);if(target()!==o||o.address.trim()!==q)return;found=f;
+    msg=found.length?'':'Adresse introuvable. Ajoutez la ville ou le code postal.';
+  }catch{msg=tab==='settings'?'Recherche d’adresse indisponible ici. Dans Google Maps, copiez les coordonnées du lieu et collez-les ci-dessous.':`Recherche d’adresse indisponible ici. Vous pouvez quand même enregistrer le patient : son trajet sera compté ${Planner.UNKNOWN} min.`}
+  if(target()===o)draw();
+}
+const A={
+  tab:v=>{tab=v;draft=home=found=going=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
+  optim:()=>{const old=[...day().order];plan(true);draw();toast(old.join()===day().order.join()?'L’ordre actuel est déjà le meilleur trouvé':'Ordre recalculé',()=>{day().order=old;save();draw()})},
+  done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
+  undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
+  skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
+  up:v=>move(v,-1),down:v=>move(v,1),
+  wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
+  new:()=>{tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
+  edit:v=>{draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
+  del:v=>change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v)),
+  cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
+  addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
+  geo,pick:v=>{const o=target(),f=found[v];Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});delete o.gps;found=null;msg='';draw()},
+  go:v=>{going=going===v?null:v;draw()},
+  power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${p.name} est de nouveau dans la tournée`:`${p.name} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
+  prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${p.name} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
+  savep:async()=>{
+    if(busy)return;
+    msg='';const d=draft;
+    if(!d.name.trim())msg='Indiquez un nom ou des initiales.';
+    else if(!d.days.length)msg='Choisissez au moins un jour de passage.';
+    else if(d.passes.some(x=>x.from&&x.to&&x.from>x.to))msg='« Pas avant » doit précéder « Au plus tard ».';
+    else if(!d.address.trim()&&d.lat==null)msg='Indiquez une adresse.';
+    if(msg)return draw();
+    if(d.lat==null){ // localisation automatique ; à défaut, la fiche est gardée avec un trajet forfaitaire
+      busy=true;msg='Recherche de l’adresse…';draw();const q=d.address;
+      try{const [f]=await search(q.trim());if(f?.score>=.7&&draft===d&&d.address===q)Object.assign(d,{address:f.label,lat:f.lat,lon:f.lon})}catch{}
+      busy=false;msg='';if(draft!==d)return;if(d.address!==q&&d.lat==null)return draw();
+    }
+    delete d.isNew;delete d.sample;d.passes.forEach(x=>x.care=x.care.trim()||'Soin');
+    draft=found=null;change(d.lat!=null?`Enregistré : ${d.address}`:`Enregistré, adresse non localisée : trajet compté ${Planner.UNKNOWN} min`,()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});
+  },
+  savehome:()=>{msg='';if(readGps(home)&&home.lat==null)msg='Localisez l’adresse ou collez une position.';if(msg)return draw();const h=home;home=found=null;change('Départ enregistré',()=>{S.home=h;for(const k in S.days)S.days[k].order=[]})},
+  export:async()=>{backup=JSON.stringify(S);draw();try{await navigator.clipboard.writeText(backup);toast('Sauvegarde copiée')}catch{$('#bk').select();toast('Copiez le texte affiché')}},
+  import:()=>{let n;try{n=JSON.parse($('#bk').value);if(!Array.isArray(n.patients)||n.home?.lat==null||!n.patients.every(p=>Array.isArray(p.passes)&&Array.isArray(p.days)))throw 0;n.days??={}}catch{return toast('Ce texte n’est pas une sauvegarde valide')}home=null;backup='';change('Sauvegarde restaurée',()=>S=n)}
+};
+function reorder(){for(const k in S.days)S.days[k].order=[]}
+function move(v,k){const D=day(),l=plan().list.map(x=>x.id),i=l.indexOf(v);[l[i],l[i+k]]=[l[i+k],l[i]];D.order=l;save();draw()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
+document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
+  if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
+  else if(f){const o=target();if(i!=null)o.passes[i][f]=v;else{o[f]=v;if(f==='address'){o.lat=o.lon=null;delete o.gps;const g=$('[data-f=gps]');if(g)g.value='';$('#located')?.remove()}}}
+  else if(e.target.id==='bk')backup=v;
+  hot?.snapshot(()=>({tab,draft,home,backup,date}))});
+const hot=window.claude?.hot;let w=innerWidth;
+addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
+const boot=d=>{if(d?.tab){tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
