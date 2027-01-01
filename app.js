@@ -104,10 +104,16 @@ function settings(){
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
 function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
+const ICON={
+  tour:'<circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h6.5"/>',
+  patients:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
+  cotation:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
+  actes:'<path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-14C17 4.500 14 5 12 6.500zM12 6.500v14"/>',
+  settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
 function draw(){
   document.documentElement.dataset.mode=S.theme||'auto';
   ({tour,patients,cotation,actes,settings})[tab]();
-  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
+  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
 }
 const target=()=>tab==='settings'?home:draft;
 async function search(q){
