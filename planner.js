@@ -20,11 +20,12 @@ const Planner=(()=>{
     const back=list.length?travel(pos,home,o):0;
     return {stops,dist:dist+(list.length?km(pos,home):0),drive:drive+back,late,wait,end:t+back};
   }
+  // Priorité : aucun patient ordinaire ne passe avant, sauf s'il tient avant l'heure « pas avant » du prioritaire.
+  const jumped=stops=>{let n=0;stops.forEach((p,i)=>{if(p.v.prio)for(let j=0;j<i;j++)if(!stops[j].v.prio&&stops[j].begin>=(p.v.from??0))n++});return n};
+  const score=(l,t,pos,home,o)=>{const s=simulate(l,t,pos,home,o);return jumped(s.stops)*1e5+s.late*100+s.drive+s.end*.2+s.wait*.05};
   function optimize(visits,t,pos,home,o){
     if(visits.length<2)return [...visits];
-    // Priorité : aucun patient ordinaire ne passe avant, sauf s'il tient avant l'heure « pas avant » du prioritaire.
-    const jumped=stops=>{let n=0;stops.forEach((p,i)=>{if(p.v.prio)for(let j=0;j<i;j++)if(!stops[j].v.prio&&stops[j].begin>=(p.v.from??0))n++});return n};
-    const cost=l=>{const s=simulate(l,t,pos,home,o);return jumped(s.stops)*1e5+s.late*100+s.drive+s.end*.2+s.wait*.05};
+    const cost=l=>score(l,t,pos,home,o);
     const due=v=>v.to??(v.from!=null?v.from+60:900);
     const improve=l=>{
       let c=cost(l),again=true;
@@ -54,6 +55,6 @@ const Planner=(()=>{
     const far=[...visits].sort((a,b)=>km(home,b)-km(home,a));
     return [byDue,insertion(byDue),insertion(far),insertion([...visits])].map(improve).sort((a,b)=>a[0]-b[0])[0][1];
   }
-  return {UNKNOWN,km,travel,simulate,optimize};
+  return {UNKNOWN,km,travel,simulate,score,optimize};
 })();
 if(typeof module!=='undefined')module.exports=Planner;

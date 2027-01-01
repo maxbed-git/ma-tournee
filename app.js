@@ -33,8 +33,10 @@ function plan(force){
   const last=done.at(-1);let t=last?D.done[last.id]:mins(S.start)??420;const pos=last||S.home;
   let list=D.order.map(i=>by.get(i)).filter(v=>v&&D.done[v.id]==null);
   if(force||list.length!==todo.length){list=Planner.optimize(todo,t,pos,S.home,opt());D.order=list.map(v=>v.id);save()}
+  const score=l=>Planner.score(l,t,pos,S.home,opt());
+  const best=force||list.length<2||score(list)<=score(Planner.optimize(todo,t,pos,S.home,opt()))+1e-6;
   if(!last&&list[0]?.from!=null)t=Math.max(t,list[0].from-Planner.travel(pos,list[0],opt()));
-  return {D,done,list,skipped:all.filter(v=>D.skip.includes(v.id)),start:t,r:Planner.simulate(list,t,pos,S.home,opt()),last};
+  return {D,best,done,list,skipped:all.filter(v=>D.skip.includes(v.id)),start:t,r:Planner.simulate(list,t,pos,S.home,opt()),last};
 }
 function mapSvg(pl){
   const num=[...pl.done,...pl.list].map((v,i)=>[v,i+1]).filter(([v])=>v.lat!=null),pts=[S.home,...num.map(x=>x[0])];if(!num.length)return '';
@@ -69,7 +71,7 @@ function tour(){
   $('#app').innerHTML=`${S.patients.some(p=>p.sample)?'<p class="soft">Patients fictifs, positions approximatives. <button data-a="wipe">Effacer les exemples</button></p>':''}
   ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
   ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(p.name)).join(', ')}</p>`:''}
-  ${n?`<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
+  ${n?`${pl.best?'':'<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>'}${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
   <ol>${done.map((v,i)=>item(v,i)).join('')}${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
   <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
   ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(v.p.name)}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
@@ -79,7 +81,7 @@ function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
   if(!draft){$('#app').innerHTML=`<button class="main" data-a="new">Ajouter un patient</button><ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||!!b.prio-!!a.prio).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong>${esc(p.name)}</strong><button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button></div><div>${p.passes.map(x=>esc(x.care)+(x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'')).join('<br>')}</div><div class="soft">${esc(p.address)} · ${p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button><button data-a="del" data-v="${p.id}">Supprimer</button></div>${removing===p.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(p.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${p.id}">Supprimer</button></div></div>`:''}</div></li>`).join('')}</ol>`;return}
   const d=draft;
-  $('#app').innerHTML=`<label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
+  $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
   <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="row">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label><input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}"></div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
@@ -129,7 +131,7 @@ async function geo(){
 }
 const A={
   tab:v=>{tab=v;draft=home=found=removing=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
-  optim:()=>{const old=[...day().order];plan(true);draw();toast(old.join()===day().order.join()?'L’ordre actuel est déjà le meilleur trouvé':'Ordre recalculé',()=>{day().order=old;save();draw()})},
+  optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
