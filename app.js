@@ -55,15 +55,15 @@ function keepGround(){
 }
 function mapSvg(pl){
   const num=[...pl.done,...pl.list].map((v,i)=>[v,i+1]).filter(([v])=>v.lat!=null),at=S.home.lat!=null,pts=[...(at?[S.home]:[]),...num.map(x=>x[0])];if(!num.length)return '';
-  const W=Math.min(760,$('#app').clientWidth||innerWidth)-32,H=230,m=26,sat=S.sat!==false;
+  const W=Math.min(760,$('#app').clientWidth||innerWidth)-32,H=230,m=26;
   const X=pts.map(p=>(p.lon+180)/360),Y=pts.map(p=>(1-Math.asinh(Math.tan(p.lat*Math.PI/180))/Math.PI)/2);
   const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),cx=(x0+x1)/2,cy=(y0+y1)/2;
   const k=Math.min((W-2*m)/(x1-x0||1e-9),(H-2*m)/(y1-y0||1e-9),256*2**17),zf=Math.log2(k/256);
   const q=pts.map((_,i)=>[W/2+(X[i]-cx)*k,H/2+(Y[i]-cy)*k]);
   const seen=new Map();q.slice(at?1:0).forEach((p,i)=>{const s=p.map(n=>n.toFixed(0)).join();seen.set(s,[...(seen.get(s)||[]),num[i][1]])});
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan de la tournée, trajets à vol d’oiseau">${sat?`<g id="ground">${tiles(cx,cy,zf,W,H)}</g>`:''}${(sat?[['#000a',6],['#fff',2.5]]:[['var(--soft)',2]]).map(([c,w])=>`<polyline points="${(at?[...q,q[0]]:q).map(p=>p.map(n=>n.toFixed(1)).join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}${
+  return `<div id="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan de la tournée, trajets à vol d’oiseau"><g id="ground">${tiles(cx,cy,zf,W,H)}</g>${[['#000a',6],['#fff',2.5]].map(([c,w])=>`<polyline points="${(at?[...q,q[0]]:q).map(p=>p.map(n=>n.toFixed(1)).join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}${
    [...seen].map(([s,n])=>{const [x,y]=s.split(',').map(Number),l=n.join('·'),w=Math.max(28,l.length*9+12),ok=n.every(i=>i<=pl.done.length);return `<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="${ok?'var(--line)':'var(--bg)'}" stroke="var(--soft)"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)">${l}</text>`}).join('')
-  }${at?`<path d="M${q[0][0]-15} ${q[0][1]+1}l15-14 15 14h-4v12h-22v-12z" fill="var(--go)" stroke="var(--bg)" stroke-width="1.5"/>`:''}</svg>`;
+  }${at?`<path d="M${q[0][0]-15} ${q[0][1]+1}l15-14 15 14h-4v12h-22v-12z" fill="var(--go)" stroke="var(--bg)" stroke-width="1.5"/>`:''}</svg><small>Photo © IGN</small></div>`;
 }
 const NAV={google:'Google Maps',waze:'Waze',apple:'Plans'};
 const navApp=()=>NAV[S.nav]?S.nav:'google';
@@ -78,7 +78,7 @@ function tour(){
   const today=iso(new Date()),now=new Date(),pl=plan(),{r,done,list,D}=pl,n=done.length+list.length;
   const days=ALL.map(i=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return [iso(d),i?d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}):'Aujourd’hui']});
   $('#head').innerHTML=`<h1>Tournée de ${WN[dayOf(date).getDay()]}</h1><div class="days">${days.map(([k,l])=>`<button data-a="day" data-v="${k}" aria-pressed="${k===date}">${l}</button>`).join('')}</div>
-  <div id="map">${mapSvg(pl)}${n&&S.sat!==false?'<small>Photo © IGN</small>':''}</div>${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
+  ${S.sat!==false?mapSvg(pl):''}${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
   keepGround();
   const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
   const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div><strong>${i+1}. ${esc(v.p.name)}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
@@ -113,10 +113,10 @@ function settings(){
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
-  <h2>Vue satellite en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Photos aériennes de l’IGN, chargées par internet pour la zone de la tournée.</p>
+  <h2>Carte en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Désactivée, la carte disparaît et aucune photo aérienne n’est chargée.</p>
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la vue satellite lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
