@@ -70,7 +70,7 @@ const navApp=()=>NAV[S.nav]?S.nav:'google';
 const goBtn=p=>{
   const q=encodeURIComponent(p.address||`${p.lat},${p.lon}`);
   const url={google:`https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving`,
-    waze:`https://waze.com/ul?${p.lat!=null&&!p.sample?`ll=${p.lat}%2C${p.lon}`:`q=${q}`}&navigate=yes`,
+    waze:`https://waze.com/ul?${p.lat!=null&&!p.sample&&!/rue|commune/.test(p.approx||'')?`ll=${p.lat}%2C${p.lon}`:`q=${q}`}&navigate=yes`,
     apple:`https://maps.apple.com/?daddr=${q}&dirflg=d`}[navApp()];
   return `<a class="go" href="${url}" target="_blank" rel="noopener" aria-label="Y aller avec ${NAV[navApp()]}">Y aller</a>`;
 };
@@ -93,7 +93,7 @@ function tour(){
   <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
   ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(v.p.name)}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
 }
-const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${o.lat!=null?'<p class="soft" id="located">Adresse localisée</p>':''}`;
+const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}${f.approx?`<small>${f.hint?esc(f.hint)+' : ':''}${f.approx==='commune'?'rue':'numéro'} absent${f.approx==='commune'?'e':''} de la base, position approchée</small>`:''}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${o.lat!=null?`<p class="soft" id="located">${o.approx?'Position approchée : '+APPROX[o.approx]:'Adresse localisée'}</p>`:''}`;
 // Classement A à Z sans tenir compte de la civilité : « Mme Aubry » est à A
 const sortName=p=>p.name.trim().replace(/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i,'');
 function patients(){
@@ -113,7 +113,7 @@ function settings(){
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
-  <h2>Vue satellite sur le plan</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Photos aériennes de l’IGN, chargées par internet pour la zone de la tournée.</p>
+  <h2>Vue satellite en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Photos aériennes de l’IGN, chargées par internet pour la zone de la tournée.</p>
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la vue satellite lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
@@ -134,23 +134,60 @@ function draw(){
   $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
 }
 const target=()=>tab==='settings'?home:draft;
-async function search(q){
-  const r=await fetch('https://data.geopf.fr/geocodage/search?limit=5&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(10000)});
+const fetchGeo=async params=>{
+  const r=await fetch('https://data.geopf.fr/geocodage/search?'+new URLSearchParams(params),{signal:AbortSignal.timeout(10000)});
   if(!r.ok)throw Error('geocodage');
-  return (await r.json()).features.map(f=>({label:f.properties.label,score:f.properties.score??0,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+  return (await r.json()).features.filter(f=>f.properties?.label);
+};
+// Numéro saisi en début d'adresse : « 8 rue… », « 8 bis rue… »
+const houseNo=q=>{const m=q.match(/^\s*(\d{1,4})\s*(bis|ter|quater|[a-d](?=[\s,]))?(?=[\s,])/i);return m?{n:+m[1],s:(m[2]||'').toLowerCase()}:null};
+// La base nationale n'a pas tous les numéros : on garde toujours celui qui a été saisi, et on signale la position approchée.
+async function search(q){
+  const no=houseNo(q),cp=q.match(/\b\d{5}\b/)?.[0];
+  return (await fetchGeo({q,limit:5})).map(({properties:p,geometry:g})=>{
+    const f={label:p.label,score:p.score??0,lon:g.coordinates[0],lat:g.coordinates[1],approx:''};
+    if(cp&&p.postcode!==cp)f.score=0; // autre commune que celle demandée : à confirmer
+    if(p.type==='municipality'){if(/[a-z]/i.test(q.replace(p.city||'','').replace(/\d/g,''))){f.hint=p.label;f.label=q.trim();f.approx='commune';f.score=0}return f}
+    const got=(p.housenumber||'').toLowerCase().replace(/\s/g,'');
+    if(no&&got!==no.n+no.s){
+      const street=p.street||p.name;
+      f.label=`${no.n}${no.s?' '+no.s:''} ${street} ${p.postcode} ${p.city}`;
+      if(parseInt(got)!==no.n){f.approx='rue';f.near={n:no.n,street,postcode:p.postcode,city:p.city,citycode:p.citycode}}
+    }
+    return f;
+  });
 }
+// Numéro absent : position déduite des numéros voisins de la même rue, sinon milieu de la rue
+async function refine(f){
+  const w=f.near;if(!w)return f;
+  const one=async n=>{
+    if(n<1)return null;
+    const [x]=await fetchGeo({q:`${n} ${w.street} ${w.postcode} ${w.city}`,citycode:w.citycode,limit:1}),p=x?.properties;
+    return p?.type==='housenumber'&&parseInt(p.housenumber)===n&&p.street===w.street?x.geometry.coordinates:null;
+  };
+  try{for(const d of [2,1,4,6]){
+    const c=(await Promise.all([one(w.n-d),one(w.n+d)])).filter(Boolean);
+    if(c.length)return {...f,lon:+(c.reduce((a,x)=>a+x[0],0)/c.length).toFixed(6),lat:+(c.reduce((a,x)=>a+x[1],0)/c.length).toFixed(6),approx:'voisins'};
+  }}catch{}
+  return f;
+}
+const place=(o,f)=>{Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon,approx:f.approx});delete o.asked};
+const APPROX={voisins:'numéro absent de la base nationale, position déduite des numéros voisins',rue:'numéro absent de la base nationale, position au milieu de la rue',commune:'rue absente de la base nationale, position au centre de la commune'};
 // Localise à l'enregistrement ; à défaut, la fiche est gardée avec un trajet forfaitaire. Faux si la saisie a changé entre-temps.
 async function autoLocate(o){
   if(o.lat!=null)return true;
-  busy=true;msg='Recherche de l’adresse…';draw();const q=o.address;let f;
-  try{[f]=await search(q.trim())}catch{}
+  busy=true;msg='Recherche de l’adresse…';draw();const q=o.address;let f,all=[];
+  try{all=await search(q.trim());f=all[0];if(f?.score>=.7)f=await refine(f)}catch{}
   busy=false;msg='';
   if(target()!==o)return false;
   if(o.address!==q){draw();return false}
-  if(f?.score>=.7)Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});
-  return true;
+  if(f?.score>=.7)place(o,f);
+  else if(all.length&&o.asked!==q){ // résultat douteux : on fait choisir, un second enregistrement passe outre
+    o.asked=q;found=all;msg='Adresse à confirmer : choisissez ci-dessus, ou enregistrez à nouveau pour garder votre saisie sans position.';draw();return false;
+  }
+  delete o.asked;return true;
 }
-const saved=o=>o.lat!=null?`Enregistré : ${o.address}`:`Enregistré, adresse non localisée : trajet compté ${Planner.UNKNOWN} min`;
+const saved=o=>o.lat!=null?`Enregistré${o.approx?', position approchée':''} : ${o.address}`:`Enregistré, adresse non localisée : trajet compté ${Planner.UNKNOWN} min`;
 async function geo(){
   const o=target(),q=o.address.trim();found=null;
   if(q.length<3){msg='Saisissez d’abord une adresse.';return draw()}
@@ -179,7 +216,10 @@ const A={
   sat:v=>{S.sat=v==='1';save();draw()},
   theme:v=>{S.theme=v;save();draw()},
   zone:v=>{S.zone=+v;save();draw()},
-  geo,pick:v=>{const o=target(),f=found[v];Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});found=null;msg='';draw()},
+  geo,pick:async v=>{
+    if(busy)return;const o=target();let f=found[v];busy=true;f=await refine(f);busy=false;
+    if(target()!==o)return;place(o,f);found=null;msg='';draw();
+  },
   nav:v=>{S.nav=v;save();draw()},
   power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${p.name} est de nouveau dans la tournée`:`${p.name} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
   prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${p.name} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
@@ -209,7 +249,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('error',e=>{if(e.target.tagName==='image'){e.target.remove();ground.key=''}},true); // image absente : fond uni
 document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
   if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
-  else if(f){const o=target();if(i!=null)o.passes[i][f]=v;else{o[f]=v;if(f==='address'){o.lat=o.lon=null;$('#located')?.remove()}}}
+  else if(f){const o=target();if(i!=null)o.passes[i][f]=v;else{o[f]=v;if(f==='address'){o.lat=o.lon=null;o.approx='';$('#located')?.remove()}}}
   else if(e.target.id==='bk')backup=v;
   else if(e.target.id==='aq'){ // le champ n'est pas redessiné, pour garder le clavier ouvert
     Object.assign(Actes.s,{q:v,view:'actes'});$('#app').innerHTML=Actes.body(+S.zone||0);
