@@ -116,6 +116,7 @@ function settings(){
   <h2>Calcul</h2><div class="fields">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label>${box(t,`<input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}">`)}</div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
   <h2>Carte en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Désactivée, la carte disparaît et aucune photo aérienne n’est chargée.</p>
+  <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
@@ -124,6 +125,7 @@ function settings(){
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
 function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
+const STYLES={classique:['Classique','#f4f4f6','#a9a9b0','#2b5c8a'],tropical:['Tropical','#00a79d','#ff7a59','#ffc93c'],bonbon:['Bonbon','#ffb3d9','#a892ff','#8fe6c9'],electrique:['Électrique','#2b3bff','#ff4d6d','#c8ff3d']};
 const ICON={
   tour:'<circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h6.5"/>',
   patients:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
@@ -131,7 +133,7 @@ const ICON={
   actes:'<path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-14C17 4.500 14 5 12 6.500zM12 6.500v14"/>',
   settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
 function draw(){
-  document.documentElement.dataset.mode=S.theme||'auto';
+  document.documentElement.dataset.mode=S.theme||'auto';document.documentElement.dataset.style=STYLES[S.style]?S.style:'classique';
   ({tour,patients,cotation,actes,settings})[tab]();
   $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
 }
@@ -216,6 +218,7 @@ const A={
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
   sat:v=>{S.sat=v==='1';save();draw()},
+  style:v=>{S.style=v;save();draw()},
   theme:v=>{S.theme=v;save();draw()},
   zone:v=>{S.zone=+v;save();draw()},
   geo,pick:async v=>{

@@ -25,5 +25,6 @@ La recherche d'adresses envoie uniquement l'adresse saisie au service de géocod
 - `actes.js` : recherche dans la nomenclature
 - `moteur.js` : règles de cotation et de cumul
 - `cotation.js` : aide à la cotation
+- `themes.css` et `fonts/` : styles Tropical, Bonbon et Électrique (polices sous licence OFL)
 - `app.js` : écrans et enregistrement
 - `sw.js` : fonctionnement hors ligne

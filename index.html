@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Ma tournée infirmière</title>
-<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Un autre aide à coter : on décrit les soins, on répond à des questions, on obtient les lignes à facturer. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
+<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Un autre aide à coter : on décrit les soins, on répond à des questions, on obtient les lignes à facturer. Écran de téléphone sobre, blanc et gris avec un bleu discret, avec trois styles colorés au choix, en français.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma tournée">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
@@ -71,7 +71,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 4px}.seg{displ
 .cot{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-variant-numeric:tabular-nums}.cot b{color:var(--go)}mark{background:none;color:inherit;font-weight:700}main a{color:var(--go)}main ul{padding-left:20px}main section p,main li{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(78px + var(--sb));z-index:6;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #toast button{flex:none}#toast[hidden]{display:none}
-</style></head><body>
+</style><link rel="stylesheet" href="themes.css"></head><body>
 <header><div class="in" id="head"></div></header><main id="app"></main>
 <nav id="nav" aria-label="Sections"></nav><div id="toast" role="status" hidden></div>
 <script src="planner.js"></script><script src="nomenclature.js"></script><script src="actes.js"></script><script src="moteur.js"></script><script src="cotation.js"></script><script src="app.js"></script>
