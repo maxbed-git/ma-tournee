@@ -38,16 +38,32 @@ function plan(force){
   if(!last&&list[0]?.from!=null)t=Math.max(t,list[0].from-Planner.travel(pos,list[0],opt()));
   return {D,best,done,list,skipped:all.filter(v=>D.skip.includes(v.id)),start:t,r:Planner.simulate(list,t,pos,S.home,opt()),last};
 }
+// Photos aériennes de l'IGN (Géoplateforme, libre et sans clé). Hors ligne, le fond reste uni.
+const TILE='https://data.geopf.fr/wmts?SERVICE=WMTS&amp;REQUEST=GetTile&amp;VERSION=1.0.0&amp;LAYER=ORTHOIMAGERY.ORTHOPHOTOS&amp;STYLE=normal&amp;FORMAT=image/jpeg&amp;TILEMATRIXSET=PM';
+function tiles(cx,cy,zf,W,H){ // cx, cy : centre en Mercator (0 à 1) ; zf : zoom d'affichage
+  const z=Math.min(19,Math.max(0,Math.round(zf+1.1))),n=2**z,t=256*2**(zf-z),out=[];
+  const X=x=>W/2+(x/n-cx)*n*t,Y=y=>H/2+(y/n-cy)*n*t;
+  for(let y=Math.max(0,Math.floor(cy*n-H/2/t));y<Math.min(n,cy*n+H/2/t);y++)for(let x=Math.floor(cx*n-W/2/t);x<cx*n+W/2/t;x++)
+    out.push(`<image href="${TILE}&amp;TILEMATRIX=${z}&amp;TILEROW=${y}&amp;TILECOL=${(x%n+n)%n}" x="${X(x).toFixed(2)}" y="${Y(y).toFixed(2)}" width="${(t+.6).toFixed(2)}" height="${(t+.6).toFixed(2)}" preserveAspectRatio="none"/>`);
+  return out.join('');
+}
+let ground={key:'',node:null}; // couche photo gardée d'un affichage à l'autre pour éviter clignotement et téléchargements
+function keepGround(){
+  const g=$('#ground');if(!g)return;
+  const key=g.innerHTML;
+  if(ground.key===key&&ground.node)g.replaceWith(ground.node);else ground={key,node:g};
+}
 function mapSvg(pl){
   const num=[...pl.done,...pl.list].map((v,i)=>[v,i+1]).filter(([v])=>v.lat!=null),at=S.home.lat!=null,pts=[...(at?[S.home]:[]),...num.map(x=>x[0])];if(!num.length)return '';
-  const W=Math.min(760,document.documentElement.clientWidth)-32,H=230,m=24,c=Math.cos(pts[0].lat*Math.PI/180);
-  const X=pts.map(p=>p.lon*c),Y=pts.map(p=>-p.lat),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
-  const k=Math.min((W-2*m)/(x1-x0||1e-4),(H-2*m)/(y1-y0||1e-4));
-  const q=pts.map((_,i)=>[W/2+(X[i]-(x0+x1)/2)*k,H/2+(Y[i]-(y0+y1)/2)*k]);
+  const W=Math.min(760,$('#app').clientWidth||innerWidth)-32,H=230,m=26,sat=S.sat!==false;
+  const X=pts.map(p=>(p.lon+180)/360),Y=pts.map(p=>(1-Math.asinh(Math.tan(p.lat*Math.PI/180))/Math.PI)/2);
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const k=Math.min((W-2*m)/(x1-x0||1e-9),(H-2*m)/(y1-y0||1e-9),256*2**17),zf=Math.log2(k/256);
+  const q=pts.map((_,i)=>[W/2+(X[i]-cx)*k,H/2+(Y[i]-cy)*k]);
   const seen=new Map();q.slice(at?1:0).forEach((p,i)=>{const s=p.map(n=>n.toFixed(0)).join();seen.set(s,[...(seen.get(s)||[]),num[i][1]])});
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan schématique de la tournée"><polyline points="${(at?[...q,q[0]]:q).map(p=>p.join()).join(' ')}" fill="none" stroke="var(--soft)" stroke-width="2" stroke-linejoin="round"/>${
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan de la tournée, trajets à vol d’oiseau">${sat?`<g id="ground">${tiles(cx,cy,zf,W,H)}</g>`:''}${(sat?[['#000a',6],['#fff',2.5]]:[['var(--soft)',2]]).map(([c,w])=>`<polyline points="${(at?[...q,q[0]]:q).map(p=>p.map(n=>n.toFixed(1)).join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}${
    [...seen].map(([s,n])=>{const [x,y]=s.split(',').map(Number),l=n.join('·'),w=Math.max(28,l.length*9+12),ok=n.every(i=>i<=pl.done.length);return `<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="${ok?'var(--line)':'var(--bg)'}" stroke="var(--soft)"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)">${l}</text>`}).join('')
-  }${at?`<path d="M${q[0][0]-15} ${q[0][1]+1}l15-14 15 14h-4v12h-22v-12z" fill="var(--go)"/>`:''}</svg>`;
+  }${at?`<path d="M${q[0][0]-15} ${q[0][1]+1}l15-14 15 14h-4v12h-22v-12z" fill="var(--go)" stroke="var(--bg)" stroke-width="1.5"/>`:''}</svg>`;
 }
 const NAV={google:'Google Maps',waze:'Waze',apple:'Plans'};
 const navApp=()=>NAV[S.nav]?S.nav:'google';
@@ -62,7 +78,8 @@ function tour(){
   const today=iso(new Date()),now=new Date(),pl=plan(),{r,done,list,D}=pl,n=done.length+list.length;
   const days=ALL.map(i=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return [iso(d),i?d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}):'Aujourd’hui']});
   $('#head').innerHTML=`<h1>Tournée de ${WN[dayOf(date).getDay()]}</h1><div class="days">${days.map(([k,l])=>`<button data-a="day" data-v="${k}" aria-pressed="${k===date}">${l}</button>`).join('')}</div>
-  <div id="map">${mapSvg(pl)}</div>${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
+  <div id="map">${mapSvg(pl)}${n&&S.sat!==false?'<small>Photo © IGN</small>':''}</div>${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
+  keepGround();
   const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
   const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div><strong>${i+1}. ${esc(v.p.name)}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
     s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}</div>
@@ -96,9 +113,10 @@ function settings(){
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
+  <h2>Vue satellite sur le plan</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Photos aériennes de l’IGN, chargées par internet pour la zone de la tournée.</p>
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la vue satellite lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
@@ -158,6 +176,7 @@ const A={
   cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
+  sat:v=>{S.sat=v==='1';save();draw()},
   theme:v=>{S.theme=v;save();draw()},
   zone:v=>{S.zone=+v;save();draw()},
   geo,pick:v=>{const o=target(),f=found[v];Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});found=null;msg='';draw()},
@@ -187,6 +206,7 @@ const A={
 function reorder(){for(const k in S.days)S.days[k].order=[]}
 function move(v,k){const D=day(),l=plan().list.map(x=>x.id),i=l.indexOf(v);[l[i],l[i+k]]=[l[i+k],l[i]];D.order=l;save();draw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
+document.addEventListener('error',e=>{if(e.target.tagName==='image'){e.target.remove();ground.key=''}},true); // image absente : fond uni
 document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
   if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
   else if(f){const o=target();if(i!=null)o.passes[i][f]=v;else{o[f]=v;if(f==='address'){o.lat=o.lon=null;$('#located')?.remove()}}}
