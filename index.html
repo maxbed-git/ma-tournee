@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Ma tournée infirmière</title>
-<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
+<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Un autre aide à coter : on décrit les soins, on répond à des questions, on obtient les lignes à facturer. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma tournée">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
@@ -40,7 +40,13 @@ nav button{flex:1;max-width:220px;background:none}nav button{color:var(--soft)}n
 .acts button[aria-pressed=true]{background:var(--soft);color:var(--bg)}.choice a{flex:1;justify-content:center;background:var(--bg);border:1px solid var(--go);color:var(--go)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.off strong,.off strong~*,.off .top~div:not(.acts){opacity:.6}.off .sw{opacity:1!important}
 .sw{flex:none;display:flex;align-items:center;gap:8px;background:none;padding:0;font-size:15px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--soft);padding:3px}.sw i::after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg)}.sw[aria-checked=true] i{background:var(--go)}.sw[aria-checked=true] i::after{margin-left:20px}
-nav button{padding-inline:4px}
+nav button{padding-inline:0;font-size:14px}[hidden]{display:none!important}
+.box,#ask{background:var(--zone);border-radius:8px;padding:12px 14px;margin:16px 0}#ask h2{margin:4px 0 12px;outline:0}#cot>.row{margin-top:10px}
+.opt{display:grid;gap:8px;margin-top:8px}.opt button{text-align:start;background:var(--bg);border:1px solid var(--line);font-weight:500}.opt small{display:block;font-weight:400;color:var(--soft)}
+.num{display:flex;gap:8px}.num input{max-width:140px}.lk{background:none;color:var(--go);padding:0 4px;font-weight:500}
+.rw{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}.rw>span:first-child{flex:1}.step{display:flex;align-items:center}.step button{width:44px;padding:0}.step i{font-style:normal;min-width:30px;text-align:center}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:12px 0;border-bottom:1px solid var(--line)}.li b{font-size:19px;color:var(--go)}.li .e{font-size:18px;font-weight:600}.li p{grid-column:1/-1;margin:2px 0}.tot{display:flex;justify-content:space-between;font-size:22px;font-weight:700;padding:12px 0}.li .e,.tot{font-variant-numeric:tabular-nums}
+#out h2{outline:0}.warn{background:var(--zone);border-radius:8px;padding:1px 14px 8px;margin-top:20px}.warn h2{margin-top:12px}
 h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 4px}#aq{margin-top:12px}.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .seg button{background:var(--bg);border:1px solid var(--line);font-weight:500}.seg button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
 .cats button{display:block;width:100%;text-align:start;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:13px 0;font-size:18px}.cats small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
@@ -51,5 +57,5 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 4px}#aq{margin
 </style></head><body>
 <header><div class="in" id="head"></div></header><main id="app"></main>
 <nav id="nav" aria-label="Sections"></nav><div id="toast" role="status" hidden></div>
-<script src="planner.js"></script><script src="nomenclature.js"></script><script src="actes.js"></script><script src="app.js"></script>
+<script src="planner.js"></script><script src="nomenclature.js"></script><script src="actes.js"></script><script src="moteur.js"></script><script src="cotation.js"></script><script src="app.js"></script>
 </body></html>

@@ -93,10 +93,12 @@ function settings(){
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, et « Y aller » transmet l’adresse à Google Maps ou Waze. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
+const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
+function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
 function draw(){
-  ({tour,patients,actes,settings})[tab]();
-  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
+  ({tour,patients,cotation,actes,settings})[tab]();
+  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['cotation','Cotation'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
 }
 const target=()=>tab==='settings'?home:draft;
 function readGps(o){
@@ -170,10 +172,10 @@ document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.
     Object.assign(Actes.s,{q:v,view:'actes'});$('#app').innerHTML=Actes.body(+S.zone||0);
     document.querySelectorAll('[data-a=aview]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='actes'));
   }
-  hot?.snapshot(()=>({tab,actes:Actes.s,draft,home,backup,date}))});
+  shot()});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
-const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
+const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
