@@ -20,8 +20,8 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 S=S||samples();
 let saveOk=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch{saveOk=false}};
-let going=null,busy=false,tab='tour',date=iso(new Date()),draft=null,found=null,msg='',undo=null,timer;
-const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,7000)};
+let going=null,removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,found=null,msg='',undo=null,timer;
+const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3000)};
 const change=(t,f)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()})};
 const dayOf=k=>{const [y,m,d]=k.split('-');return new Date(y,m-1,d)};
 const day=()=>S.days[date]??={order:[],done:{},skip:[]};
@@ -75,7 +75,7 @@ function tour(){
 const locate=(o,pre,gps)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${gps?`<label for="${pre}gps">Position (latitude, longitude)</label><input id="${pre}gps" data-f="gps" inputmode="text" placeholder="47.2130, -1.5627" value="${esc(o.gps??(o.lat!=null?`${o.lat}, ${o.lon}`:''))}">`:o.lat!=null?'<p class="soft" id="located">Adresse localisée</p>':''}`;
 function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
-  if(!draft){$('#app').innerHTML=`<button class="main" data-a="new">Ajouter un patient</button><ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||!!b.prio-!!a.prio).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong>${esc(p.name)}</strong><button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button></div><div>${p.passes.map(x=>esc(x.care)+(x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'')).join('<br>')}</div><div class="soft">${esc(p.address)} · ${p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${goBtn(p.id)}<button data-a="edit" data-v="${p.id}">Modifier</button><button data-a="del" data-v="${p.id}">Supprimer</button></div>${goTo(p.id,p)}</div></li>`).join('')}</ol>`;return}
+  if(!draft){$('#app').innerHTML=`<button class="main" data-a="new">Ajouter un patient</button><ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||!!b.prio-!!a.prio).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong>${esc(p.name)}</strong><button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button></div><div>${p.passes.map(x=>esc(x.care)+(x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'')).join('<br>')}</div><div class="soft">${esc(p.address)} · ${p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${goBtn(p.id)}<button data-a="edit" data-v="${p.id}">Modifier</button><button data-a="del" data-v="${p.id}">Supprimer</button></div>${goTo(p.id,p)}${removing===p.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(p.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${p.id}">Supprimer</button></div></div>`:''}</div></li>`).join('')}</ol>`;return}
   const d=draft;
   $('#app').innerHTML=`<label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
@@ -123,16 +123,17 @@ async function geo(){
   if(target()===o)draw();
 }
 const A={
-  tab:v=>{tab=v;draft=home=found=going=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
+  tab:v=>{tab=v;draft=home=found=going=removing=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast(old.join()===day().order.join()?'L’ordre actuel est déjà le meilleur trouvé':'Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
   wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
-  new:()=>{tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
-  edit:v=>{draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
-  del:v=>change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v)),
+  new:()=>{removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
+  edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
+  del:v=>{removing=v;going=null;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
+  delok:v=>{removing=null;change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
   cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
