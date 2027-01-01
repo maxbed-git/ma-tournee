@@ -21,5 +21,7 @@ La recherche d'adresses envoie uniquement l'adresse saisie au service de géocod
 ## Fichiers
 
 - `planner.js` : calcul de l'ordre de passage
+- `nomenclature.js` : actes, tarifs et règles de la NGAP (version du 1er janvier 2027)
+- `actes.js` : recherche dans la nomenclature
 - `app.js` : écrans et enregistrement
 - `sw.js` : fonctionnement hors ligne

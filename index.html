@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Ma tournée infirmière</title>
-<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
+<meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Écran de téléphone sobre, blanc et gris avec un bleu discret, en français.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma tournée">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
@@ -40,10 +40,16 @@ nav button{flex:1;max-width:220px;background:none}nav button{color:var(--soft)}n
 .acts button[aria-pressed=true]{background:var(--soft);color:var(--bg)}.choice a{flex:1;justify-content:center;background:var(--bg);border:1px solid var(--go);color:var(--go)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.off strong,.off strong~*,.off .top~div:not(.acts){opacity:.6}.off .sw{opacity:1!important}
 .sw{flex:none;display:flex;align-items:center;gap:8px;background:none;padding:0;font-size:15px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--soft);padding:3px}.sw i::after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg)}.sw[aria-checked=true] i{background:var(--go)}.sw[aria-checked=true] i::after{margin-left:20px}
+nav button{padding-inline:4px}
+h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 4px}#aq{margin-top:12px}.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.seg button{background:var(--bg);border:1px solid var(--line);font-weight:500}.seg button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.cats button{display:block;width:100%;text-align:start;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:13px 0;font-size:18px}.cats small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.ac{border-bottom:1px solid var(--line);padding-bottom:2px}.ac summary{cursor:pointer;padding:12px 0;list-style:none}.ac summary::-webkit-details-marker{display:none}
+.cot{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-variant-numeric:tabular-nums}.cot b{color:var(--go)}mark{background:none;color:inherit;font-weight:700}main a{color:var(--go)}main ul{padding-left:20px}main section p,main li{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:84px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #toast button{flex:none}#toast[hidden]{display:none}
 </style></head><body>
 <header><div class="in" id="head"></div></header><main id="app"></main>
 <nav id="nav" aria-label="Sections"></nav><div id="toast" role="status" hidden></div>
-<script src="planner.js"></script><script src="app.js"></script>
+<script src="planner.js"></script><script src="nomenclature.js"></script><script src="actes.js"></script><script src="app.js"></script>
 </body></html>

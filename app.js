@@ -89,12 +89,14 @@ function settings(){
   home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h',true)}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="row">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label><input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}"></div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
+  <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, et « Y aller » transmet l’adresse à Google Maps ou Waze. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
+function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
 function draw(){
-  ({tour,patients,settings})[tab]();
-  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
+  ({tour,patients,actes,settings})[tab]();
+  $('#nav').innerHTML=[['tour','Tournée'],['patients','Patients'],['actes','Actes'],['settings','Réglages']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');
 }
 const target=()=>tab==='settings'?home:draft;
 function readGps(o){
@@ -131,6 +133,8 @@ const A={
   del:v=>change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v)),
   cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
+  acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
+  zone:v=>{S.zone=+v;save();draw()},
   geo,pick:v=>{const o=target(),f=found[v];Object.assign(o,{address:f.label,lat:f.lat,lon:f.lon});delete o.gps;found=null;msg='';draw()},
   go:v=>{going=going===v?null:v;draw()},
   power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${p.name} est de nouveau dans la tournée`:`${p.name} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
@@ -162,10 +166,14 @@ document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.
   if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
   else if(f){const o=target();if(i!=null)o.passes[i][f]=v;else{o[f]=v;if(f==='address'){o.lat=o.lon=null;delete o.gps;const g=$('[data-f=gps]');if(g)g.value='';$('#located')?.remove()}}}
   else if(e.target.id==='bk')backup=v;
-  hot?.snapshot(()=>({tab,draft,home,backup,date}))});
+  else if(e.target.id==='aq'){ // le champ n'est pas redessiné, pour garder le clavier ouvert
+    Object.assign(Actes.s,{q:v,view:'actes'});$('#app').innerHTML=Actes.body(+S.zone||0);
+    document.querySelectorAll('[data-a=aview]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='actes'));
+  }
+  hot?.snapshot(()=>({tab,actes:Actes.s,draft,home,backup,date}))});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
-const boot=d=>{if(d?.tab){tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
+const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
