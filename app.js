@@ -128,9 +128,10 @@ const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pr
 // Classement A à Z sans tenir compte de la civilité : « Mme Aubry » est à A
 const sortName=p=>p.name.trim().replace(CIV,'')+' '+(p.first||'').trim();
 // Date et heures : valeur posée après affichage (data-val), jamais en attribut, sinon « Réinitialiser » ferait revenir l'ancienne
+const bloodMax=()=>S.blood||'09:45';
 const passForm=(x,i)=>{
   const one=x.date!=null,F={date:['Date','date'],dur:['Durée (min)','number'],from:['Pas avant','time'],to:['Au plus tard','time']};
-  return `<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="fields ${one?'two':''}">${(one?['date','dur','from','to']:['dur','from','to']).map(f=>{const [l,t]=F[f];
+  return `<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}">${one?`<label class="chk"><input type="checkbox" id="blood${i}" data-a="blood" data-v="${i}" ${x.blood?'checked':''}>Prise de sang<span class="soft">avant ${bloodMax().replace(/^0/,'')}</span></label>`:''}<div class="fields ${one?'two':''}">${(one?['date','dur','from','to']:['dur','from','to']).map(f=>{const [l,t]=F[f];
     return `<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" data-i="${i}" data-f="${f}" ${f==='dur'?`min="1" inputmode="numeric" value="${esc(x[f])}"`:`data-val="${esc(x[f])}"`}>`)}</div>`}).join('')}</div>
   <div class="row pa"><button data-a="clr" data-v="${i}" id="clr${i}" ${x.from||x.to?'':'hidden'}>Effacer les heures</button><button data-a="rmpass" data-v="${i}">Retirer ce soin</button></div></div>`};
 function patients(){
@@ -140,10 +141,10 @@ function patients(){
   if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||'Aucun soin à venir'}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`;return}
   const d=draft;
   $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="pfirst">Prénom (facultatif)</label><input id="pfirst" data-f="first" value="${esc(d.first)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
-  <h2>Soins réguliers</h2><p class="soft">Pour un patient suivi chaque semaine, les mêmes jours.</p>${regular(d).length?`<label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>`:''}
-  ${d.passes.map((x,i)=>x.date==null?passForm(x,i):'').join('')}<button data-a="addpass" style="margin-top:10px">Ajouter un soin régulier</button>
-  <h2>Soins uniques</h2><p class="soft">Pour un soin prévu une seule fois, à une date précise.</p>
-  ${d.passes.map((x,i)=>x.date!=null?passForm(x,i):'').join('')}<button data-a="addone" style="margin-top:10px">Ajouter un soin unique</button>
+  <h2>Soins</h2>${d.passes.length?'':'<p class="soft">Aucun soin pour l’instant.</p>'}
+  ${regular(d).length?`<h3>Soins réguliers</h3><label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>${d.passes.map((x,i)=>x.date==null?passForm(x,i):'').join('')}`:''}
+  ${single(d).length?`<h3>Soins uniques</h3>${d.passes.map((x,i)=>x.date!=null?passForm(x,i):'').join('')}`:''}
+  <details class="add"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un soin</summary><div><button data-a="addpass">Soin régulier<small>Chaque semaine, les mêmes jours</small></button><button data-a="addone">Soin unique<small>Une seule fois, à une date précise</small></button></div></details>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
   ${err?`<p class="hot" role="alert">${esc(err)}</p>`:''}<div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
   ${d.isNew?'':`<button class="vcf" data-a="contact">Ajouter aux contacts</button><p class="soft" style="margin:6px 0 0">Safari s’ouvre avec la fiche : touchez « Ajouter à mes contacts », puis enregistrez.</p><button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
@@ -153,6 +154,7 @@ function settings(){
   home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
   $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
   <h2>Calcul</h2><div class="fields">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label>${box(t,`<input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}">`)}</div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
+  <h2>Prise de sang</h2><div class="fields"><div><label for="sblood">Heure maxi</label>${box('time',`<input id="sblood" type="time" data-s="blood" value="${bloodMax()}">`)}</div></div><p class="soft">Appliquée quand vous cochez « Prise de sang » dans un soin unique. Les soins déjà enregistrés gardent leur heure.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
   <h2>Carte en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Désactivée, la carte disparaît et aucune photo aérienne n’est chargée.</p>
   <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
@@ -251,7 +253,7 @@ const A={
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
   wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
-  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',first:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
+  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',first:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[]};draw();scrollTo(0,0)},
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
   delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
@@ -263,7 +265,12 @@ const A={
   },
   cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
-  addone:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:'',date:''});draw()},clr:v=>{draft.passes[v].from=draft.passes[v].to='';draw()},
+  addone:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:'',date:''});draw()},clr:v=>{const x=draft.passes[v];x.from=x.to='';x.blood=false;draw()},
+  blood:v=>{
+    const x=draft.passes[v];x.blood=!x.blood;
+    if(x.blood){x.care=x.care.trim()||'Prise de sang';x.to=x.max=bloodMax()}
+    else{if(x.to===x.max)x.to='';if(x.care==='Prise de sang')x.care=''}
+    draw();$('#blood'+v)?.focus({preventScroll:true})},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
   sat:v=>{S.sat=v==='1';save();draw()},
   style:v=>{S.style=v;save();draw()},
@@ -281,7 +288,7 @@ const A={
     msg='';removing=null;const d=draft;
     if(!d.name.trim())err='Indiquez un nom ou des initiales.';
     else if(d.tel?.trim()&&(dial(d.tel).length<3||/^0[1-9]/.test(dial(d.tel))&&dial(d.tel).length!==10))err='Vérifiez le téléphone : un numéro français compte 10 chiffres.';
-    else if(!d.passes.length)err='Ajoutez au moins un soin, régulier ou unique.';
+    else if(!d.passes.length)err='Ajoutez au moins un soin avec le bouton « Ajouter un soin ».';
     else if(regular(d).length&&!d.days.length)err='Choisissez au moins un jour de passage pour les soins réguliers.';
     else if(single(d).some(x=>!x.date))err='Choisissez la date du soin unique.';
     else if(single(d).some(x=>x.date<iso(new Date())&&S.patients.find(p=>p.id===d.id)?.passes.find(o=>o.id===x.id)?.date!==x.date))err='La date du soin unique est déjà passée.';
@@ -307,8 +314,9 @@ document.addEventListener('error',e=>{if(e.target.tagName==='image'){e.target.re
 const typed=e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
   // « Réinitialiser » vide le champ mais laisse l'horloge de l'iPhone ouverte : quitter le champ la referme
   if(!v&&/^(time|date)$/.test(e.target.type)&&matchMedia('(pointer:coarse)').matches)setTimeout(()=>e.target.blur());
-  if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
-  else if(f){const o=target();if(i!=null){const x=o.passes[i];x[f]=v;if($('#clr'+i))$('#clr'+i).hidden=!x.from&&!x.to}else{o[f]=v;if(f==='address'){o.lat=o.lon=null;o.approx='';$('#located')?.remove()}}}
+  if(s==='blood'){if(v){S.blood=v;save()}}
+  else if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
+  else if(f){const o=target();if(i!=null){const x=o.passes[i];x[f]=v;if(f==='to'&&!v&&x.blood){x.blood=false;$('#blood'+i).checked=false}if($('#clr'+i))$('#clr'+i).hidden=!x.from&&!x.to}else{o[f]=v;if(f==='address'){o.lat=o.lon=null;o.approx='';$('#located')?.remove()}}}
   else if(e.target.id==='bk')backup=v;
   else if(e.target.id==='aq'){ // le champ n'est pas redessiné, pour garder le clavier ouvert
     Object.assign(Actes.s,{q:v,view:'actes'});$('#app').innerHTML=Actes.body(+S.zone||0);
@@ -317,7 +325,7 @@ const typed=e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
   shot()};
 document.addEventListener('input',typed);
 // L'iPhone signale parfois l'effacement d'une date ou d'une heure par « change » seulement
-document.addEventListener('change',e=>{if(!/^(time|date)$/.test(e.target.type))return;typed(e);if(e.target.dataset.s&&!e.target.value)e.target.value=S[e.target.dataset.s]});
+document.addEventListener('change',e=>{if(!/^(time|date)$/.test(e.target.type))return;typed(e);if(e.target.dataset.s&&!e.target.value)e.target.value=e.target.dataset.s==='blood'?bloodMax():S[e.target.dataset.s]});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
 const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
