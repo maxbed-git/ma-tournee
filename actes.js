@@ -39,9 +39,11 @@ const body=z=>{
   const q=s.q.trim();
   if(!q&&s.cat<0)return`<div class="cats">${D.acts.map((c,i)=>`<button data-a="acat" data-v="${i}">${esc(c.c)}<small>${esc(c.s.map(x=>x[0]).join(", "))}</small></button>`).join("")}</div>`;
   const found=q?search(s.q,s.mode):ACTS.filter(a=>a.ci===s.cat);
-  let h=q?seg("amode",s.mode,[["tout","Tout"],["acte","Par acte"],["type","Par type"]])+`<p class="soft" role="status">${found.length} résultat${found.length>1?"s":""}</p>`:`<button data-a="acat" data-v="-1">Toutes les catégories</button>`,c,t;
-  for(const a of found){if(a.c!==c){h+=`<h2>${esc(a.c)}</h2>`;c=a.c;t=null}if(a.s!==t){h+=`<h3>${esc(a.s)}</h3>`;t=a.s}h+=row(a,z)}
-  return found.length?h:h+"<p>Essayez un mot plus court, par exemple « perfusion », ou une cotation comme « AMI 4 ».</p>"};
+  let h=q?seg("amode",s.mode,[["tout","Tout"],["acte","Par acte"],["type","Par type"]])+`<p class="soft" role="status">${found.length} résultat${found.length>1?"s":""}</p>`:`<button data-a="acat" data-v="-1">Toutes les catégories</button>`,c,t=null;
+  // une bulle par sous-catégorie : bandeau de titre, puis ses actes
+  for(const a of found){const cat=a.c!==c;if(cat||a.s!==t){if(t!=null)h+="</section>";if(cat)h+=`<h2>${esc(a.c)}</h2>`;c=a.c;t=a.s;
+    const n=found.filter(x=>x.c===c&&x.s===t).length;h+=`<section class="sg"><h3><span>${esc(t)}</span><small>${n} acte${n>1?"s":""}</small></h3>`}h+=row(a,z)}
+  return found.length?h+"</section>":h+"<p>Essayez un mot plus court, par exemple « perfusion », ou une cotation comme « AMI 4 ».</p>"};
 const head=()=>`<h1>Nomenclature infirmière</h1><input id="aq" type="search" autocomplete="off" aria-label="Rechercher un acte" placeholder="Pansement, prise de sang, AMI 4…" value="${esc(s.q)}">${seg("aview",s.view,[["actes","Actes"],["regles","Règles et sources"]])}`;
 return{s,head,body,seg,search,price,ACTS};
 })();
