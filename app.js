@@ -75,16 +75,26 @@ const goBtn=p=>{
   return `<a class="go" href="${url}" target="_blank" rel="noopener" aria-label="Y aller avec ${NAV[navApp()]}">Y aller</a>`;
 };
 const TEL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3.2l1.6 4.4-2.1 1.5a12 12 0 0 0 6.4 6.4l1.5-2.1L21 14.8V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg>';
+const CIV=/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i;
+const full=p=>[p.name,p.first].map(x=>(x||'').trim()).filter(Boolean).join(' ');
+// Carte de visite : identité, adresse et téléphone seulement, jamais les soins ni la note
+function vcard(p){
+  const e=s=>String(s||'').trim().replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),name=p.name.trim(),civ=(name.match(CIV)||[''])[0].trim(),a=(p.address||'').trim(),
+    m=a.match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/),c=!m&&a.match(/^(.+),\s*([^,]+)$/),[street,city,code]=m?[m[1],m[3],m[2]]:c?[c[1],c[2],'']:[a,'',''],tel=dial(p.tel);
+  return ['BEGIN:VCARD','VERSION:3.0',`N:${e(name.replace(CIV,''))};${e(p.first)};;${e(civ)};`,`FN:${e([civ,p.first,name.replace(CIV,'')].filter(x=>x?.trim()).join(' '))}`,
+    ...(tel?[`TEL;TYPE=${/^(0|\+33|0033)[67]/.test(tel)?'CELL':'HOME'}:${tel}`]:[]),...(a?[`ADR;TYPE=HOME:;;${e(street)};${e(city)};;${code};`]:[]),'END:VCARD',''].join('\r\n');
+}
 const dial=t=>String(t||'').trim().replace(/\(0\)/g,'').replace(/(?!^\+)\D/g,'');
 const telText=t=>/^0\d{9}$/.test(dial(t))?dial(t).replace(/(..)(?=.)/g,'$1 '):String(t).trim();
-const callBtn=(p,text='')=>dial(p.tel)?`<a class="call" href="tel:${dial(p.tel)}" aria-label="Appeler ${esc(p.name)}">${TEL}${text}</a>`:'';
+const callBtn=(p,text='')=>dial(p.tel)?`<a class="call" href="tel:${dial(p.tel)}" aria-label="Appeler ${esc(full(p))}">${TEL}${text}</a>`:'';
 const when=x=>x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'';
 const daysText=p=>p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ');
-const sw=p=>`<button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button>`;
+const sw=p=>`<button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(full(p))} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button>`;
 function fiche(p){
   return `<button class="lk" data-a="back">‹ Tous les patients</button>
-  <div class="top fname"><h2>${esc(p.name)}</h2>${sw(p)}</div>${p.prio?'<span class="tag">Priorité</span>':''}
+  <div class="top fname"><h2>${esc(full(p))}</h2>${sw(p)}</div>${p.prio?'<span class="tag">Priorité</span>':''}
   <div class="acts">${callBtn(p,'Appeler')}${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button></div>
+  <button class="vcf" data-a="contact" data-v="${p.id}">Ajouter aux contacts</button>
   <dl><dt>Téléphone</dt><dd>${dial(p.tel)?esc(telText(p.tel)):'<span class="soft">Non renseigné</span>'}</dd>
   <dt>Adresse</dt><dd>${esc(p.address)}${p.lat==null?'<div class="hot">Adresse non localisée</div>':p.approx?`<div class="soft">Position approchée : ${APPROX[p.approx]}</div>`:''}</dd>
   <dt>Passages</dt><dd>${p.passes.map(x=>`<div>${esc(x.care)}${when(x)} · ${esc(x.dur)} min</div>`).join('')}</dd>
@@ -97,36 +107,36 @@ function tour(){
   ${S.sat!==false?mapSvg(pl):''}${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
   keepGround();
   const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
-  const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(v.p.name)}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
+  const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(full(v.p))}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
     s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}</div>
     <div class="acts bar">${date===today?`<button data-a="done" data-v="${v.id}">Fait</button>`:''}${goBtn(v.p)}<button data-a="up" data-v="${v.id}" aria-label="Avancer" ${list[0]===v?'disabled':''}>↑</button><button data-a="down" data-v="${v.id}" aria-label="Reculer" ${list.at(-1)===v?'disabled':''}>↓</button><button data-a="skip" data-v="${v.id}">Retirer</button></div>`
     :`</div><button data-a="undone" data-v="${v.id}">Annuler</button>`}</li>`;
   $('#app').innerHTML=`${S.patients.some(p=>p.sample)?'<p class="soft">Patients fictifs, positions approximatives. <button data-a="wipe">Effacer les exemples</button></p>':''}
   ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
-  ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(p.name)).join(', ')}</p>`:''}
+  ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(full(p))).join(', ')}</p>`:''}
   ${n?`${pl.best?'':'<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>'}${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
   <ol>${done.map((v,i)=>item(v,i)).join('')}${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
   <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
-  ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(v.p.name)}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
+  ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(full(v.p))}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
 }
 // iOS impose sa largeur aux champs d'heure : le cadre est porté par une boîte qui, elle, respecte la colonne
 const box=(type,html)=>type==='time'?`<span class="tm">${html}</span>`:html;
 const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pre}address" data-f="address" value="${esc(o.address)}" autocomplete="off"><div class="row" style="margin-top:8px"><button data-a="geo">Localiser l’adresse</button></div><div class="found">${(found||[]).map((f,i)=>`<button data-a="pick" data-v="${i}">${esc(f.label)}${f.approx?`<small>${f.hint?esc(f.hint)+' : ':''}${f.approx==='commune'?'rue':'numéro'} absent${f.approx==='commune'?'e':''} de la base, position approchée</small>`:''}</button>`).join('')}</div>${msg?`<p class="hot" role="alert">${esc(msg)}</p>`:''}${o.lat!=null?`<p class="soft" id="located">${o.approx?'Position approchée : '+APPROX[o.approx]:'Adresse localisée'}</p>`:''}`;
 // Classement A à Z sans tenir compte de la civilité : « Mme Aubry » est à A
-const sortName=p=>p.name.trim().replace(/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i,'');
+const sortName=p=>p.name.trim().replace(CIV,'')+' '+(p.first||'').trim();
 function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
   const seen=!draft&&view&&S.patients.find(p=>p.id===view);
   if(seen){$('#head').innerHTML='<h1>Fiche patient</h1>';$('#app').innerHTML=fiche(seen);return}
-  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(p.name)}</button></strong>${sw(p)}</div><div>${p.passes.map(x=>esc(x.care)+when(x)).join('<br>')}</div><div class="soft">${esc(p.address)} · ${daysText(p)}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`;return}
+  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${p.passes.map(x=>esc(x.care)+when(x)).join('<br>')}</div><div class="soft">${esc(p.address)} · ${daysText(p)}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`;return}
   const d=draft;
-  $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
+  $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="pfirst">Prénom (facultatif)</label><input id="pfirst" data-f="first" value="${esc(d.first)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
   <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="fields">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}">`)}</div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
   <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
-  ${d.isNew?'':`<button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(d.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
+  ${d.isNew?'':`<button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
 }
 let home=null,backup='';
 function settings(){
@@ -138,7 +148,7 @@ function settings(){
   <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. « Ajouter aux contacts » transmet le nom, l’adresse et le numéro à l’application que vous choisissez, jamais les soins ni la note. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,backup,date}));
@@ -230,10 +240,15 @@ const A={
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
   wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
-  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
+  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',first:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
   delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
+  contact:async v=>{
+    const p=S.patients.find(p=>p.id===v),f=new File([vcard(p)],(full(p).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()||'contact')+'.vcf',{type:'text/vcard'});
+    if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Fiche contact créée, ouvrez-la pour l’ajouter');
+  },
   cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
@@ -246,8 +261,8 @@ const A={
     if(target()!==o)return;place(o,f);found=null;msg='';draw();
   },
   nav:v=>{S.nav=v;save();draw()},
-  power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${p.name} est de nouveau dans la tournée`:`${p.name} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
-  prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${p.name} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
+  power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${full(p)} est de nouveau dans la tournée`:`${full(p)} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
+  prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${full(p)} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
   savep:async()=>{
     if(busy)return;
     msg='';removing=null;const d=draft;
