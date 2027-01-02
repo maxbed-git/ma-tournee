@@ -305,6 +305,8 @@ function move(v,k){const D=day(),l=plan().list.map(x=>x.id),i=l.indexOf(v);[l[i]
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){err='';A[b.dataset.a](b.dataset.v)}});
 document.addEventListener('error',e=>{if(e.target.tagName==='image'){e.target.remove();ground.key=''}},true); // image absente : fond uni
 const typed=e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
+  // « Réinitialiser » vide le champ mais laisse l'horloge de l'iPhone ouverte : quitter le champ la referme
+  if(!v&&/^(time|date)$/.test(e.target.type)&&matchMedia('(pointer:coarse)').matches)setTimeout(()=>e.target.blur());
   if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
   else if(f){const o=target();if(i!=null){const x=o.passes[i];x[f]=v;if($('#clr'+i))$('#clr'+i).hidden=!x.from&&!x.to}else{o[f]=v;if(f==='address'){o.lat=o.lon=null;o.approx='';$('#located')?.remove()}}}
   else if(e.target.id==='bk')backup=v;
