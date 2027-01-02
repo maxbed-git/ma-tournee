@@ -135,7 +135,7 @@ function patients(){
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
   <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
-  ${d.isNew?'':`<button class="vcf" data-a="contact">Ajouter aux contacts</button><p class="soft" style="margin:6px 0 0">Dans le menu de l’iPhone, choisissez Contacts, puis enregistrez. L’iPhone ne permet pas de le faire sans cette validation.</p><button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
+  ${d.isNew?'':`<button class="vcf" data-a="contact">Ajouter aux contacts</button><p class="soft" style="margin:6px 0 0">Safari s’ouvre avec la fiche : touchez « Ajouter à mes contacts », puis enregistrez.</p><button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
 }
 let home=null,backup='';
 function settings(){
@@ -147,7 +147,7 @@ function settings(){
   <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. « Ajouter aux contacts » transmet le nom, l’adresse et le numéro à l’application que vous choisissez, jamais les soins ni la note. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. « Ajouter aux contacts » ouvre Safari avec le nom, l’adresse et le numéro, jamais les soins ni la note ; rien n’est envoyé sur internet, mais Safari peut en garder la trace dans son historique. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,backup,date}));
@@ -243,11 +243,11 @@ const A={
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
   delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
-  contact:async()=>{
+  contact:()=>{
     const p=draft;if(!p.name.trim())return toast('Indiquez un nom ou des initiales');
-    const f=new File([vcard(p)],(full(p).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()||'contact')+'.vcf',{type:'text/vcard'});
-    if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Fichier contact téléchargé, ouvrez-le pour l’enregistrer');
+    // L'iPhone ne laisse pas une application web installée ouvrir une fiche contact : Safari, lui, sait le faire
+    const u=new URL('contact.html#'+btoa(String.fromCharCode(...new TextEncoder().encode(vcard(p)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),location.href).href;
+    if(navigator.standalone&&u.startsWith('https:')){toast('Ouverture dans Safari…');location.href='x-safari-'+u}else window.open(u,'_blank','noopener');
   },
   cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},

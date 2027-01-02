@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Ajouter aux contacts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no">
+<style>
+:root{color-scheme:light dark}body{margin:0 auto;max-width:520px;padding:32px 20px;font:17px/1.45 -apple-system,system-ui,sans-serif;background:light-dark(#fff,#1c1c1e);color:light-dark(#1c1c1e,#f2f2f7)}
+h1{font-size:26px;margin:0 0 4px;overflow-wrap:anywhere}p{margin:0 0 6px;overflow-wrap:anywhere}.soft{color:light-dark(#5f5f66,#a9a9b0);font-size:15px;margin-top:14px}
+a{display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:24px;border-radius:14px;font-weight:600;text-decoration:none;background:light-dark(#2b5c8a,#8fbce6);color:light-dark(#fff,#15202b)}
+a.alt{background:none;min-height:44px;margin-top:10px;color:light-dark(#2b5c8a,#8fbce6)}[hidden]{display:none!important}
+</style></head><body>
+<main id="ok" hidden><h1 id="n"></h1><p id="t"></p><p id="a"></p>
+<a id="go">Ajouter à mes contacts</a><p class="soft">Enregistrez la fiche qui s’affiche, puis fermez cet onglet et revenez dans votre application.</p>
+<a id="dl" class="alt">Rien ne s’affiche ? Télécharger la fiche</a></main>
+<main id="ko" hidden><h1>Aucune fiche à ajouter</h1><p>Revenez dans l’application, ouvrez la modification du patient et touchez « Ajouter aux contacts ».</p></main>
+<script>
+// La fiche arrive dans la partie de l'adresse située après #, que le navigateur n'envoie jamais au serveur.
+(()=>{const $=i=>document.getElementById(i);let v='';
+try{v=new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))}catch{}
+history.replaceState(null,'',location.pathname);
+if(!v.startsWith('BEGIN:VCARD')){$('ko').hidden=false;return}
+const un=s=>s.replace(/\\n/g,' ').replace(/\\([\\;,])/g,'$1'),get=k=>(v.split('\r\n').find(l=>l.startsWith(k))||'').replace(/^[^:]*:/,'');
+$('n').textContent=un(get('FN:'));$('t').textContent=get('TEL');
+const [,,rue,ville,,cp]=get('ADR').replace(/\\;/g,'\u0001').split(';').map(s=>un(s.replace(/\u0001/g,';')));$('a').textContent=[rue,[cp,ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+const u=URL.createObjectURL(new Blob([v],{type:'text/vcard'}));$('go').href=$('dl').href=u;$('dl').download='contact.vcf';$('ok').hidden=false})();
+</script></body></html>
