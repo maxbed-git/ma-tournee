@@ -20,7 +20,7 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 S=S||samples();
 let saveOk=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch{saveOk=false}};
-let removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,view=null,listY=0,found=null,msg='',err='',undo=null,timer;
+let removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,view=null,listY=0,found=null,msg='',err='',find='',undo=null,timer;
 const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3000)};
 const change=(t,f)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()})};
 const dayOf=k=>{const [y,m,d]=k.split('-');return new Date(y,m-1,d)};
@@ -134,11 +134,19 @@ const passForm=(x,i)=>{
   return `<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}">${one?`<label class="chk"><input type="checkbox" id="blood${i}" data-a="blood" data-v="${i}" ${x.blood?'checked':''}>Prise de sang<span class="soft">avant ${bloodMax().replace(/^0/,'')}</span></label>`:''}<div class="fields ${one?'two':''}">${(one?['date','dur','from','to']:['dur','from','to']).map(f=>{const [l,t]=F[f];
     return `<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" data-i="${i}" data-f="${f}" ${f==='dur'?`min="1" inputmode="numeric" value="${esc(x[f])}"`:`data-val="${esc(x[f])}"`}>`)}</div>`}).join('')}</div>
   <div class="row pa"><button data-a="clr" data-v="${i}" id="clr${i}" ${x.from||x.to?'':'hidden'}>Effacer les heures</button><button data-a="rmpass" data-v="${i}">Retirer ce soin</button></div></div>`};
+// Recherche dans la liste : nom, prénom, adresse ou téléphone, sans tenir compte des accents
+const plain=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,' ').toLowerCase();
+function plist(){
+  const q=plain(find).split(/\s+/).filter(Boolean),n=find.replace(/[\s.\-]/g,''),found=S.patients.filter(p=>{const t=plain(full(p)+' '+(p.address||''));return q.every(w=>t.includes(w))||/^\+?\d{2,}$/.test(n)&&dial(p.tel).includes(n)});
+  return found.length||!q.length?`<ol>${found.sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`:`<p role="status">Aucun patient trouvé pour « ${esc(find.trim())} ».</p>`;
+}
+// Le champ de recherche est au-dessus du début de la liste : on le découvre en tirant la liste vers le bas
+function toTop(){const f=$('.find');scrollTo(0,f&&!find?f.getBoundingClientRect().bottom+scrollY-parseFloat(getComputedStyle(document.body).paddingTop):0)}
 function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
   const seen=!draft&&view&&S.patients.find(p=>p.id===view);
   if(seen){$('#head').innerHTML='<h1>Fiche patient</h1>';$('#app').innerHTML=fiche(seen);return}
-  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`;return}
+  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}${S.patients.length?`<div class="find"><input id="pq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Rechercher un patient" placeholder="Rechercher un patient" value="${esc(find)}"></div>`:''}<div id="plist">${plist()}</div>`;return}
   const d=draft;
   $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="pfirst">Prénom (facultatif)</label><input id="pfirst" data-f="first" value="${esc(d.first)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
   <h2>Soins</h2>${d.passes.length?'':'<p class="soft">Aucun soin pour l’instant.</p>'}
@@ -245,25 +253,25 @@ async function geo(){
   if(target()===o)draw();
 }
 const A={
-  open:v=>{listY=scrollY;removing=null;view=v;draw();scrollTo(0,0)},back:()=>{view=null;draw();scrollTo(0,listY)},
-  tab:v=>{tab=v;view=draft=home=found=removing=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
+  open:v=>{listY=scrollY;removing=null;view=v;draw();toTop()},back:()=>{view=null;draw();scrollTo(0,listY)},
+  tab:v=>{tab=v;find='';view=draft=home=found=removing=null;msg='';draw();toTop()},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
   wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
-  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',first:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[]};draw();scrollTo(0,0)},
-  edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
+  new:()=>{find='';view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',first:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[]};draw();toTop()},
+  edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();toTop()},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
-  delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
+  delok:v=>{removing=draft=view=found=null;msg='';change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v));toTop()},
   contact:()=>{
     const p=draft;if(!p.name.trim())return toast('Indiquez un nom ou des initiales');
     // L'iPhone ne laisse pas une application web installée ouvrir une fiche contact : Safari, lui, sait le faire
     const u=new URL('contact.html#'+btoa(String.fromCharCode(...new TextEncoder().encode(vcard(p)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),location.href).href;
     if(navigator.standalone&&u.startsWith('https:')){toast('Ouverture dans Safari…');location.href='x-safari-'+u}else window.open(u,'_blank','noopener');
   },
-  cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
+  cancel:()=>{draft=found=removing=null;msg='';draw();toTop()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   addone:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:'',date:''});draw()},clr:v=>{const x=draft.passes[v];x.from=x.to='';x.blood=false;draw()},
   blood:v=>{
@@ -271,7 +279,7 @@ const A={
     if(x.blood){x.care=x.care.trim()||'Prise de sang';x.to=x.max=bloodMax()}
     else{if(x.to===x.max)x.to='';if(x.care==='Prise de sang')x.care=''}
     draw();$('#blood'+v)?.focus({preventScroll:true})},
-  acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
+  acat:v=>{Actes.s.cat=+v;draw();toTop()},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
   sat:v=>{S.sat=v==='1';save();draw()},
   style:v=>{S.style=v;save();draw()},
   theme:v=>{S.theme=v;save();draw()},
@@ -296,7 +304,7 @@ const A={
     if(err)return draw();
     if(!await autoLocate(d))return;
     delete d.isNew;delete d.sample;d.passes.forEach(x=>x.care=x.care.trim()||'Soin');
-    draft=found=null;change(saved(d),()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});scrollTo(0,0);
+    draft=found=null;change(saved(d),()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});toTop();
   },
   savehome:async()=>{
     if(busy)return;const h=home;msg=h.address.trim()?'':'Indiquez une adresse.';if(msg)return draw();
@@ -317,12 +325,14 @@ const typed=e=>{const {f,i,s}=e.target.dataset,v=e.target.value;
   else if(s){if(v!==''&&(s==='start'||+v>=(s==='speed'?1:0))){S[s]=v;for(const k in S.days)S.days[k].order=[];save()}}
   else if(f){const o=target();if(i!=null){const x=o.passes[i];x[f]=v;if(f==='to'&&!v&&x.blood){x.blood=false;$('#blood'+i).checked=false}if($('#clr'+i))$('#clr'+i).hidden=!x.from&&!x.to}else{o[f]=v;if(f==='address'){o.lat=o.lon=null;o.approx='';$('#located')?.remove()}}}
   else if(e.target.id==='bk')backup=v;
+  else if(e.target.id==='pq'){find=v;$('#plist').innerHTML=plist()} // le champ reste en place, clavier ouvert
   else if(e.target.id==='aq'){ // le champ n'est pas redessiné, pour garder le clavier ouvert
     Object.assign(Actes.s,{q:v,view:'actes'});$('#app').innerHTML=Actes.body(+S.zone||0);
     document.querySelectorAll('[data-a=aview]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='actes'));
   }
   shot()};
 document.addEventListener('input',typed);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pq')e.target.blur()});
 // L'iPhone signale parfois l'effacement d'une date ou d'une heure par « change » seulement
 document.addEventListener('change',e=>{if(!/^(time|date)$/.test(e.target.type))return;typed(e);if(e.target.dataset.s&&!e.target.value)e.target.value=e.target.dataset.s==='blood'?bloodMax():S[e.target.dataset.s]});
 const hot=window.claude?.hot;let w=innerWidth;
