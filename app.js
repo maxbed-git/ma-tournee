@@ -118,14 +118,15 @@ function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
   const seen=!draft&&view&&S.patients.find(p=>p.id===view);
   if(seen){$('#head').innerHTML='<h1>Fiche patient</h1>';$('#app').innerHTML=fiche(seen);return}
-  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(p.name)}</button></strong>${sw(p)}</div><div>${p.passes.map(x=>esc(x.care)+when(x)).join('<br>')}</div><div class="soft">${esc(p.address)} · ${daysText(p)}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}<button data-a="del" data-v="${p.id}">Supprimer</button></div>${removing===p.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(p.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${p.id}">Supprimer</button></div></div>`:''}</div></li>`).join('')}</ol>`;return}
+  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(p.name)}</button></strong>${sw(p)}</div><div>${p.passes.map(x=>esc(x.care)+when(x)).join('<br>')}</div><div class="soft">${esc(p.address)} · ${daysText(p)}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`;return}
   const d=draft;
   $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
   <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="fields">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}">`)}</div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
-  <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>`;
+  <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
+  ${d.isNew?'':`<button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(d.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
 }
 let home=null,backup='';
 function settings(){
@@ -232,8 +233,8 @@ const A={
   new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
-  delok:v=>{removing=null;change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
-  cancel:()=>{draft=found=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
+  delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
+  cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
   sat:v=>{S.sat=v==='1';save();draw()},
@@ -249,7 +250,7 @@ const A={
   prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${p.name} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
   savep:async()=>{
     if(busy)return;
-    msg='';const d=draft;
+    msg='';removing=null;const d=draft;
     if(!d.name.trim())msg='Indiquez un nom ou des initiales.';
     else if(d.tel?.trim()&&(dial(d.tel).length<3||/^0[1-9]/.test(dial(d.tel))&&dial(d.tel).length!==10))msg='Vérifiez le téléphone : un numéro français compte 10 chiffres.';
     else if(!d.days.length)msg='Choisissez au moins un jour de passage.';
