@@ -151,7 +151,7 @@ function tour(){
   $('#head').innerHTML=`<h1>Tournée de ${WN[dayOf(date).getDay()]}</h1><div class="days">${[...(past?[[date,dateText(date)]]:[]),...days].map(([k,l])=>`<button data-a="day" data-v="${k}" aria-pressed="${k===date}">${l}</button>`).join('')}</div>
   ${past?'':S.sat!==false?mapSvg(pl):''}${n&&!past?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
   keepGround();
-  const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
+  const missing=[...(S.home.lat==null?[{name:LIEUX[depart()].toLowerCase()}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
   const B=bilan(date),prev=date===today?previous():[],late=prev.filter(([,b])=>b.reste).at(-1);
   const coteBtn=v=>{const r=recOf(D,v.id),a=r&&done.findIndex(x=>r.ids.includes(x.id)),t=r&&(done[a]===v?euro(r.t)+(r.av?' +':''):`avec le ${a+1}`);
     return r?`<button class="ct" data-a="cote" data-v="${v.id}" aria-label="Coté, ${t} : revoir ${esc(full(v.p))}"><small>${CHECK}Coté</small>${t}</button>`:`<button data-a="cote" data-v="${v.id}" aria-label="Coter ${esc(full(v.p))}">Coter</button>`};
@@ -164,7 +164,7 @@ function tour(){
   $('#app').innerHTML=`${S.patients.some(p=>p.sample)?'<p class="soft">Patients fictifs, positions approximatives. <button data-a="wipe">Effacer les exemples</button></p>':''}
   ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
   ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(full(p))).join(', ')}</p>`:''}
-  ${n?`${pl.best?'':'<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>'}${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
+  ${n?`${pl.best?'':'<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>'}${list.length&&!pl.last?`<p>Départ du ${LIEUX[depart()].toLowerCase()} à <b>${hm(pl.start)}</b><br><span class="soft">${esc(S.home.address)}</span></p>`:''}
   ${late?rappel:''}${list.length&&B.reste?`<button class="lk" data-a="faites">${B.n} visite${B.n>1?'s':''} faite${B.n>1?'s':''}, ${B.reste} à coter ↓</button>`:''}
   ${list.length?`<ol>${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
   <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:''}
@@ -214,10 +214,14 @@ function patients(){
   ${err?`<p class="hot" role="alert">${esc(err)}</p>`:''}<div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
   ${d.isNew?'':`<button class="vcf" data-a="contact">Ajouter aux contacts</button><p class="soft" style="margin:6px 0 0">Safari s’ouvre avec la fiche : touchez « Ajouter à mes contacts », puis enregistrez.</p><button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
 }
-let home=null,backup='';
+// Cabinet et domicile : S.home est l'adresse de départ en cours, S.places garde les deux
+const LIEUX={cab:'Cabinet',dom:'Domicile'},depart=()=>LIEUX[S.from]?S.from:'cab';
+const adresse=k=>k===depart()?S.home:S.places?.[k]?.address?S.places[k]:null;
+const setDepart=(k,h)=>{const old=depart();S.places={...S.places,[old]:S.home,[k]:h};S.home=h;S.from=k;reorder()};
+let home=null,lieu=null,backup='';
 function settings(){
-  home??={...S.home};$('#head').innerHTML='<h1>Réglages</h1>';
-  $('#app').innerHTML=`<h2>Point de départ et de retour</h2>${locate(home,'h')}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer ce départ</button>
+  lieu??=depart();home??={...(adresse(lieu)||{address:'',lat:null,lon:null})};const d=depart(),nom=LIEUX[lieu].toLowerCase();$('#head').innerHTML='<h1>Réglages</h1>';
+  $('#app').innerHTML=`<h2>Départ et retour de la tournée</h2>${Actes.seg('lieu',lieu,Object.entries(LIEUX))}<p class="${lieu===d?'soft':'hot'}">${lieu===d?`La tournée part du ${nom} et y revient.`:`Adresse du ${nom} à renseigner. En attendant, la tournée part toujours du ${LIEUX[d].toLowerCase()}.`}</p>${locate(home,'h').replace('>Adresse<',`>Adresse du ${nom}<`)}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer le ${nom}</button>
   <h2>Calcul</h2><div class="fields">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label>${box(t,`<input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}">`)}</div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
   <h2>Prise de sang</h2><div class="fields"><div><label for="sblood">Heure maxi</label>${box('time',`<input id="sblood" type="time" data-s="blood" value="${bloodMax()}">`)}</div></div><p class="soft">Appliquée quand vous cochez « Prise de sang » dans un soin unique. Les soins déjà enregistrés gardent leur heure.</p>
   <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
@@ -228,7 +232,7 @@ function settings(){
   <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. « Ajouter aux contacts » ouvre Safari avec le nom, l’adresse et le numéro, jamais les soins ni la note ; rien n’est envoyé sur internet, mais Safari peut en garder la trace dans son historique. Les informations de facturation et les cotations enregistrées restent sur cet appareil et dans vos sauvegardes ; le détail des cotations est effacé après un mois. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
-const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,backup,date}));
+const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,lieu,backup,date}));
 // La validation affichée suit toujours ce qui est enregistré sur la visite
 function cotation(){const c=Cotation.state().ctx;if(c)c.rec=recOf(S.days[c.date]||{},c.ids[0])||null;$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot,keepCote,nextCote)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
@@ -312,7 +316,8 @@ async function geo(){
 }
 const A={
   open:v=>{listY=scrollY;removing=null;view=v;draw();toTop()},back:()=>{view=null;draw();scrollTo(0,listY)},
-  tab:v=>{tab=v;find='';view=draft=home=found=removing=null;msg='';draw();toTop()},day:v=>{const away=v<iso(new Date())||date<iso(new Date());date=v;draw();if(away)scrollTo(0,0)},undo:()=>{$('#toast').hidden=true;undo?.()},
+  lieu:v=>{if(busy||v===lieu)return;const h=adresse(v);lieu=v;home=found=null;msg='';if(h&&v!==depart())change(`Départ du ${LIEUX[v].toLowerCase()}`,()=>setDepart(v,h));else draw()},
+  tab:v=>{tab=v;find='';view=draft=lieu=home=found=removing=null;msg='';draw();toTop()},day:v=>{const away=v<iso(new Date())||date<iso(new Date());date=v;draw();if(away)scrollTo(0,0)},undo:()=>{$('#toast').hidden=true;if(tab==='settings')lieu=home=found=null;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60},`<button data-a="cote" data-v="${esc(v)}">Coter</button>`),
   faites:()=>$('#faites').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),
@@ -366,12 +371,12 @@ const A={
     draft=found=null;change(saved(d),()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});toTop();
   },
   savehome:async()=>{
-    if(busy)return;const h=home;msg=h.address.trim()?'':'Indiquez une adresse.';if(msg)return draw();
+    if(busy)return;const h=home,k=lieu;msg=h.address.trim()?'':'Indiquez une adresse.';if(msg)return draw();
     if(!await autoLocate(h))return;
-    home=found=null;change(saved(h),()=>{S.home=h;reorder()});
+    home=found=null;change(saved(h),()=>setDepart(k,h));
   },
   export:async()=>{backup=JSON.stringify(S);draw();try{await navigator.clipboard.writeText(backup);toast('Sauvegarde copiée')}catch{$('#bk').select();toast('Copiez le texte affiché')}},
-  import:()=>{let n;try{n=JSON.parse($('#bk').value);if(!Array.isArray(n.patients)||!n.home?.address||!n.patients.every(p=>Array.isArray(p.passes)&&Array.isArray(p.days)))throw 0;n.days??={};n.cotFrom??=iso(new Date())}catch{return toast('Ce texte n’est pas une sauvegarde valide')}home=null;backup='';change('Sauvegarde restaurée',()=>S=n)}
+  import:()=>{let n;try{n=JSON.parse($('#bk').value);if(!Array.isArray(n.patients)||!n.home?.address||!n.patients.every(p=>Array.isArray(p.passes)&&Array.isArray(p.days)))throw 0;n.days??={};n.cotFrom??=iso(new Date())}catch{return toast('Ce texte n’est pas une sauvegarde valide')}home=lieu=null;backup='';change('Sauvegarde restaurée',()=>S=n)}
 };
 function reorder(){for(const k in S.days)S.days[k].order=[]}
 function move(v,k){const D=day(),l=plan().list.map(x=>x.id),i=l.indexOf(v);[l[i],l[i+k]]=[l[i+k],l[i]];D.order=l;save();draw()}
@@ -398,7 +403,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pq')e
 document.addEventListener('change',e=>{if(!/^(time|date)$/.test(e.target.type))return;typed(e);if(e.target.dataset.s&&!e.target.value)e.target.value=e.target.dataset.s==='blood'?bloodMax():S[e.target.dataset.s]});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
-const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
+const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;lieu=d.lieu||null;backup=d.backup||'';date=d.date||date}draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
