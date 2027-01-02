@@ -5,7 +5,7 @@ const $=i=>document.getElementById(i),M=MOTEUR;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const nb=n=>String(n).replace(".",","),eur=c=>c==null?"à vérifier":(c/100).toFixed(2).replace(".",",")+"\u00a0€";
 const EX=["Dextro et insuline, patiente en BSC, toilette complète, dimanche matin","Pansement d'ulcère avec bandes de compression, et prise de sang","Ablation d'agrafes et Lovenox en sous-cutané","Perfusion d'antibiotique sur Picc line"];
-const vide=()=>({txt:"",soins:[],f:{},inconnus:[],msg:"",on:false,edit:null,u:0});
+const vide=()=>({txt:"",soins:[],f:{},inconnus:[],msg:"",on:false,edit:null,u:0,ctx:null});
 let S=vide(),ask=null,zone=()=>0,snap=()=>{};
 const code=l=>l.code==="Nuit"?"Majoration de nuit":l.code==="Dimanche"?"Majoration dimanche, férié":l.code+(l.coef==null?"":" "+(l.half?nb(l.plein)+"/2":nb(l.coef)))+(l.q>1||/^IK/.test(l.code)?" × "+nb(l.q):"");
 const mont=l=>l.cents==null?null:Math.round(l.cents*l.q);
@@ -17,6 +17,7 @@ function question(q,edit){
   $("ask").hidden=false}
 
 function draw(focus){
+  $("from").hidden=!S.ctx;if(S.ctx){$("from").querySelector("b").textContent=S.ctx.titre;$("from").querySelector("span").textContent=S.ctx.info}
   $("new").hidden=!S.on;$("home").hidden=S.on;$("care").hidden=!S.on;
   if(!S.on){$("ask").hidden=$("out").hidden=true;return}
   $("list").innerHTML=S.soins.map((s,i)=>`<div class="rw"><span>${esc(M.nom(s.id))}</span><span class="step"><button data-m="${i}" aria-label="${s.n>1?"Un de moins":"Retirer"} : ${esc(M.nom(s.id))}">${s.n>1?"−":"×"}</button><i>${s.n}</i><button data-p="${i}" aria-label="Un de plus : ${esc(M.nom(s.id))}">+</button></span></div>`).join("")||"<p>Aucun soin retenu. Ajoutez-en un ci-dessous.</p>";
@@ -44,15 +45,17 @@ function result(r){
 const old=()=>new Date()>=new Date(2027,10,1)?"Depuis le 1er novembre 2027, l'AMI et l'AMX devaient passer à 3,45 €. Les montants affichés sont antérieurs.":"";
 const say=t=>{S.msg=t;$("msg").textContent=t;$("msg").hidden=!t};
 const fin=()=>{snap();draw(true)};
-function lire(){
-  const t=$("txt").value.trim();if(!t){$("txt").focus();return}
+const lire=()=>{const t=$("txt").value.trim();if(!t){$("txt").focus();return}say(analyser(t));fin()};
+function analyser(t){
   const d=M.analyse(t),m=[];
-  S={...vide(),txt:t,soins:d.soins.map((s,i)=>({...s,u:"s"+(S.u+i)+"x"})),f:d.f,inconnus:d.inconnus,on:true,u:S.u+d.soins.length+1};
+  S={...vide(),txt:t,soins:d.soins.map((s,i)=>({...s,u:"s"+(S.u+i)+"x"})),f:{...d.f,...S.ctx?.f},ctx:S.ctx,inconnus:d.inconnus,on:true,u:S.u+d.soins.length+1};
   if(d.inconnus.length)m.push("Non reconnu : "+d.inconnus.join(", ")+". Ajoutez le soin à la main s'il est cotable.");
   m.push(d.soins.length?"Lecture par mots-clés : vérifiez les soins retenus.":"Aucun soin reconnu. Précisez la description ou ajoutez le soin à la main.");
-  if(old())m.push(old());say(m.join(" "));fin()}
+  if(old())m.push(old());return m.join(" ")}
+// Depuis la tournée : même visite déjà ouverte, on retrouve les réponses ; sinon nouvelle lecture
+function open(ctx,t){if(S.ctx?.key===ctx.key)return;S={...vide(),u:S.u,ctx};if(t){const m=analyser(t);S.msg=m}}
 const liste=[...Object.keys(M.G),...Object.keys(M.HORS),...Object.keys(M.IDS)].map(id=>({id,t:M.norm(M.nom(id)+" "+(M.IDS[id]?M.IDS[id][0]+" "+(M.ROW[M.IDS[id][0]].r[4]||""):""))}));
-const PAGE=`<div id="cot"><label for="txt">Décrivez les soins faits chez le patient, sans son nom ni son adresse</label><textarea id="txt" rows="4" placeholder="Exemple : pansement d'ulcère avec bandes, prise de sang, à domicile un dimanche"></textarea>
+const PAGE=`<div id="cot"><div id="from" hidden><button class="lk" data-a="totour">‹ Retour à la tournée</button><p><b></b><br><span class="soft"></span></p></div><label for="txt">Décrivez les soins faits chez le patient, sans son nom ni son adresse</label><textarea id="txt" rows="4" placeholder="Exemple : pansement d'ulcère avec bandes, prise de sang, à domicile un dimanche"></textarea>
 <div class="row"><button class="main" id="go">Trouver les cotations</button><button id="new" hidden>Nouveau patient</button></div>
 <p id="msg" class="box" role="status"></p>
 <div id="home"><h2>Exemples à essayer</h2><div class="opt" id="ex">${EX.map(e=>`<button>${esc(e)}</button>`).join("")}</div></div>
@@ -61,7 +64,7 @@ const PAGE=`<div id="cot"><label for="txt">Décrivez les soins faits chez le pat
 <p class="soft">Description lue sur cet appareil, sans envoi ni enregistrement. Cotations de la NGAP en vigueur au ${esc(BASE.label)}, montants du tableau d'ameli au 6 novembre 2026. Les actes de pratique avancée (IPA) ne sont pas pris en charge. Seul le texte officiel fait foi.</p></div>`;
 function mount(app,getZone,onChange){
 zone=getZone;snap=onChange;app.innerHTML=PAGE;$("txt").value=S.txt;
-$("ex").onclick=e=>{const b=e.target.closest("button");if(b){$("txt").value=b.textContent;lire()}};
+$("ex").onclick=e=>{const b=e.target.closest("button");if(b){S.ctx=null;$("txt").value=b.textContent;lire()}};
 $("go").onclick=lire;
 $("txt").oninput=()=>{S.txt=$("txt").value};
 $("new").onclick=()=>{S={...vide(),u:S.u};$("txt").value="";$("add").value="";$("sug").innerHTML="";say(old());snap();draw();$("txt").focus()};
@@ -81,5 +84,5 @@ $("out").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
     try{await navigator.clipboard.writeText(t);b.textContent="Lignes copiées"}catch{b.textContent="Copie refusée par le navigateur"}}};
 say(S.msg||old());draw()}
 const restore=d=>{if(d&&Array.isArray(d.soins))S={...vide(),...d,soins:d.soins.filter(s=>M.IDS[s.id]||M.G[s.id]||M.HORS[s.id])}};
-return{mount,restore,state:()=>S};
+return{mount,open,restore,state:()=>S};
 })();

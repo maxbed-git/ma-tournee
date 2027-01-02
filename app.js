@@ -103,6 +103,22 @@ function fiche(p){
   ${p.passes.length?'':'<dt>Soins</dt><dd class="soft">Aucun soin</dd>'}${regular(p).length?`<dt>Soins réguliers</dt><dd>${regular(p).map(x=>`<div>${esc(x.care)}${when(x)} · ${esc(x.dur)} min</div>`).join('')}<div class="soft">${daysText(p)||'aucun jour choisi'}</div></dd>`:''}
   ${single(p).length?`<dt>Soins uniques</dt><dd>${single(p).map(x=>`<div><b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)} · ${esc(x.dur)} min${S.days[x.date]?.done[x.id]!=null?' <span class="tag">Fait</span>':x.date<iso(new Date())?' <span class="tag">Date passée</span>':''}</div>`).join('')}</dd>`:''}${p.note?`<dt>Note</dt><dd class="pre">${esc(p.note)}</dd>`:''}</dl>`;
 }
+const UNDO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11H9"/></svg>';
+// Jours fériés nationaux (Pâques par l'algorithme de Meeus)
+const ferie=d=>{
+  const y=d.getFullYear(),a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=(a+11*h+22*l)/451|0,n=h+l-7*m+114;
+  const easter=new Date(y,(n/31|0)-1,n%31+1),key=x=>x.getMonth()*100+x.getDate();
+  return [1,401,408,614,715,1001,1011,1125,...[1,39,50].map(k=>key(new Date(y,easter.getMonth(),easter.getDate()+k)))].includes(key(d))};
+// Moment du passage au sens de la NGAP ; rien à moins de 15 min d'une limite, car « Fait » est souvent touché en partant
+const moment=(k,t)=>{const h=t/60,d=dayOf(k);if([5,8,20,23].some(x=>Math.abs(h-x)<.25))return null;return h>=23||h<5?'n2':h>=20||h<8?'n1':d.getDay()===0||ferie(d)?'dim':'jour'};
+// De la tournée à la cotation : les soins faits chez le même patient à moins de 30 min d'écart forment un seul passage
+function coteFrom(id){
+  const {done,D}=plan(),v=done.find(x=>x.id===id);if(!v)return;
+  const same=done.filter(x=>x.p===v.p&&Math.abs(D.done[x.id]-D.done[id])<30),t=D.done[same[0].id],q=moment(date,t),care=[...new Set(same.map(x=>String(x.care||'').trim()).filter(Boolean))].join(', ');
+  Cotation.open({key:[date,hm(t),...same.map(x=>x.id),care].join('|'),f:q?{quand:q}:{},titre:full(v.p),
+    info:`${dayOf(date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}${ferie(dayOf(date))?' (férié)':''}, fait à ${hm(t)}${same.length>1?` · ${same.length} soins du même passage réunis`:''}`},care);
+}
+let tourY=0;
 function tour(){
   const today=iso(new Date()),now=new Date(),pl=plan(),{r,done,list,D}=pl,n=done.length+list.length;
   const days=ALL.map(i=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return [iso(d),i?d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}):'Aujourd’hui']});
@@ -113,7 +129,7 @@ function tour(){
   const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(full(v.p))}</strong>${v.single?' <span class="tag">Soin unique</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
     s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}</div>
     <div class="acts bar">${date===today?`<button data-a="done" data-v="${v.id}">Fait</button>`:''}${goBtn(v.p)}<button data-a="up" data-v="${v.id}" aria-label="Avancer" ${list[0]===v?'disabled':''}>↑</button><button data-a="down" data-v="${v.id}" aria-label="Reculer" ${list.at(-1)===v?'disabled':''}>↓</button><button data-a="skip" data-v="${v.id}">Retirer</button></div>`
-    :`</div><button data-a="undone" data-v="${v.id}">Annuler</button>`}</li>`;
+    :`</div><div class="dn"><button data-a="cote" data-v="${v.id}" aria-label="Coter ${esc(full(v.p))}">Coter</button><button data-a="undone" data-v="${v.id}" aria-label="Annuler : remettre ${esc(full(v.p))} à faire">${UNDO}</button></div>`}</li>`;
   $('#app').innerHTML=`${S.patients.some(p=>p.sample)?'<p class="soft">Patients fictifs, positions approximatives. <button data-a="wipe">Effacer les exemples</button></p>':''}
   ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
   ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(full(p))).join(', ')}</p>`:''}
@@ -263,6 +279,7 @@ const A={
   tab:v=>{tab=v;find='';view=draft=home=found=removing=null;msg='';draw();toTop()},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
+  cote:v=>{tourY=scrollY;coteFrom(v);tab='cotation';msg='';draw();scrollTo(0,0)},totour:()=>{tab='tour';draw();scrollTo(0,tourY)},
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),

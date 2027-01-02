@@ -42,7 +42,7 @@ label{display:block;font-size:14px;font-weight:600;margin-top:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 ol{list-style:none;padding:0;margin:8px 0}
 .v{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
-.v time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.v.done{opacity:.55}
+.v time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.v.done>:not(.dn){opacity:.6}.dn{display:flex;gap:6px}.dn svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#from p{margin:6px 0 0}
 .v strong{font-size:18px}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.acts button,.acts a{padding:8px 12px;font-size:15px}
 .acts a{display:inline-flex;align-items:center;min-height:44px;border-radius:8px;background:var(--zone);color:var(--ink);font-weight:600;text-decoration:none}
 .gap{padding:10px 14px;background:var(--zone);border-radius:10px;margin:8px 0;font-size:14px}
@@ -54,7 +54,7 @@ nav button:active{background:var(--zone)}nav button[aria-current=page]{color:var
 .wd{display:flex;gap:4px}.wd button{flex:1;padding:0}.wd button[aria-pressed=true]{background:var(--soft);color:var(--bg)}
 .pass{background:var(--zone);border-radius:12px;padding:4px 12px 12px;margin-top:10px}
 .found small{display:block;font-weight:400;color:var(--soft)}.found button{display:block;width:100%;text-align:start;margin-top:6px}
-.acts{grid-column:1/-1}.v.done{grid-template-columns:62px minmax(0,1fr) auto;align-items:center;padding:8px 0}.v.done button{font-size:15px;padding:8px 12px}
+.acts{grid-column:1/-1}.v.done{grid-template-columns:62px minmax(0,1fr) auto;align-items:center;padding:8px 0}.v.done button{font-size:15px;padding:8px 12px}@media(max-width:374px){.v.done{grid-template-columns:62px minmax(0,1fr)}.dn{grid-column:2;margin-top:6px}}
 ol>.v{gap:0 10px;padding:11px 0}.bar{flex-wrap:nowrap}.bar>*{flex:1 1 auto;justify-content:center;padding:8px 4px!important;font-size:15px;white-space:nowrap}.bar [data-a=up],.bar [data-a=down]{flex:0 0 44px}
 .tag{font-size:13px;font-weight:600;border:1px solid var(--soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
 .acts button[aria-pressed=true]{background:var(--soft);color:var(--bg)}
