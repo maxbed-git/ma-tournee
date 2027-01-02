@@ -20,7 +20,7 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 S=S||samples();
 let saveOk=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch{saveOk=false}};
-let removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,found=null,msg='',undo=null,timer;
+let removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,view=null,listY=0,found=null,msg='',undo=null,timer;
 const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3000)};
 const change=(t,f)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()})};
 const dayOf=k=>{const [y,m,d]=k.split('-');return new Date(y,m-1,d)};
@@ -74,6 +74,22 @@ const goBtn=p=>{
     apple:`https://maps.apple.com/?daddr=${q}&dirflg=d`}[navApp()];
   return `<a class="go" href="${url}" target="_blank" rel="noopener" aria-label="Y aller avec ${NAV[navApp()]}">Y aller</a>`;
 };
+const TEL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3.2l1.6 4.4-2.1 1.5a12 12 0 0 0 6.4 6.4l1.5-2.1L21 14.8V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg>';
+const dial=t=>String(t||'').trim().replace(/\(0\)/g,'').replace(/(?!^\+)\D/g,'');
+const telText=t=>/^0\d{9}$/.test(dial(t))?dial(t).replace(/(..)(?=.)/g,'$1 '):String(t).trim();
+const callBtn=(p,text='')=>dial(p.tel)?`<a class="call" href="tel:${dial(p.tel)}" aria-label="Appeler ${esc(p.name)}">${TEL}${text}</a>`:'';
+const when=x=>x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'';
+const daysText=p=>p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ');
+const sw=p=>`<button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button>`;
+function fiche(p){
+  return `<button class="lk" data-a="back">‹ Tous les patients</button>
+  <div class="top fname"><h2>${esc(p.name)}</h2>${sw(p)}</div>${p.prio?'<span class="tag">Priorité</span>':''}
+  <div class="acts">${callBtn(p,'Appeler')}${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button></div>
+  <dl><dt>Téléphone</dt><dd>${dial(p.tel)?esc(telText(p.tel)):'<span class="soft">Non renseigné</span>'}</dd>
+  <dt>Adresse</dt><dd>${esc(p.address)}${p.lat==null?'<div class="hot">Adresse non localisée</div>':p.approx?`<div class="soft">Position approchée : ${APPROX[p.approx]}</div>`:''}</dd>
+  <dt>Passages</dt><dd>${p.passes.map(x=>`<div>${esc(x.care)}${when(x)} · ${esc(x.dur)} min</div>`).join('')}</dd>
+  <dt>Jours</dt><dd>${daysText(p)}</dd>${p.note?`<dt>Note</dt><dd class="pre">${esc(p.note)}</dd>`:''}</dl>`;
+}
 function tour(){
   const today=iso(new Date()),now=new Date(),pl=plan(),{r,done,list,D}=pl,n=done.length+list.length;
   const days=ALL.map(i=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return [iso(d),i?d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}):'Aujourd’hui']});
@@ -100,9 +116,11 @@ const locate=(o,pre)=>`<label for="${pre}address">Adresse</label><input id="${pr
 const sortName=p=>p.name.trim().replace(/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i,'');
 function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
-  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong>${esc(p.name)}</strong><button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(p.name)} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button></div><div>${p.passes.map(x=>esc(x.care)+(x.from&&x.to?` (${x.from} – ${x.to})`:x.from?` (après ${x.from})`:x.to?` (avant ${x.to})`:'')).join('<br>')}</div><div class="soft">${esc(p.address)} · ${p.days.length===7?'tous les jours':[1,2,3,4,5,6,0].filter(d=>p.days.includes(d)).map(d=>WN[d].slice(0,3)).join(', ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button><button data-a="del" data-v="${p.id}">Supprimer</button></div>${removing===p.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(p.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${p.id}">Supprimer</button></div></div>`:''}</div></li>`).join('')}</ol>`;return}
+  const seen=!draft&&view&&S.patients.find(p=>p.id===view);
+  if(seen){$('#head').innerHTML='<h1>Fiche patient</h1>';$('#app').innerHTML=fiche(seen);return}
+  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}<ol>${[...S.patients].sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(p.name)}</button></strong>${sw(p)}</div><div>${p.passes.map(x=>esc(x.care)+when(x)).join('<br>')}</div><div class="soft">${esc(p.address)} · ${daysText(p)}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}<button data-a="del" data-v="${p.id}">Supprimer</button></div>${removing===p.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(p.name)} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${p.id}">Supprimer</button></div></div>`:''}</div></li>`).join('')}</ol>`;return}
   const d=draft;
-  $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off">${locate(d,'p')}
+  $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
   <label>Jours de passage</label><div class="wd">${[1,2,3,4,5,6,0].map(i=>`<button data-a="wd" data-v="${i}" aria-label="${WN[i]}" aria-pressed="${d.days.includes(i)}">${WD[i]}</button>`).join('')}</div>
   <h2>Passages dans la journée</h2>${d.passes.map((x,i)=>`<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}"><div class="fields">${[['dur','Durée (min)','number'],['from','Pas avant','time'],['to','Au plus tard','time']].map(([f,l,t])=>`<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" ${f==='dur'?'min="1" inputmode="numeric"':''} data-i="${i}" data-f="${f}" value="${esc(x[f])}">`)}</div>`).join('')}</div>${d.passes.length>1?`<button data-a="rmpass" data-v="${i}" style="margin-top:8px">Retirer ce passage</button>`:''}</div>`).join('')}
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
@@ -119,10 +137,10 @@ function settings(){
   <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
   <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
   <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
+  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
-const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,home,backup,date}));
+const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,backup,date}));
 function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
 const STYLES={classique:['Classique','#f4f4f6','#a9a9b0','#2b5c8a'],tropical:['Tropical','#00a79d','#ff7a59','#ffc93c'],bonbon:['Bonbon','#ffb3d9','#a892ff','#8fe6c9'],electrique:['Électrique','#2b3bff','#ff4d6d','#c8ff3d']};
@@ -203,18 +221,19 @@ async function geo(){
   if(target()===o)draw();
 }
 const A={
-  tab:v=>{tab=v;draft=home=found=removing=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
+  open:v=>{listY=scrollY;removing=null;view=v;draw();scrollTo(0,0)},back:()=>{view=null;draw();scrollTo(0,listY)},
+  tab:v=>{tab=v;view=draft=home=found=removing=null;msg='';draw();scrollTo(0,0)},day:v=>{date=v;draw()},undo:()=>{$('#toast').hidden=true;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
   wipe:()=>change('Exemples effacés',()=>{S.patients=S.patients.filter(p=>!p.sample);S.days={}}),
-  new:()=>{removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
+  new:()=>{view=removing=null;tab='patients';found=null;msg='';draft={id:uid(),isNew:true,name:'',tel:'',address:'',lat:null,lon:null,days:[...ALL],note:'',passes:[{id:uid(),care:'',dur:15,from:'',to:''}]};draw();scrollTo(0,0)},
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
   delok:v=>{removing=null;change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
-  cancel:()=>{draft=found=null;msg='';draw()},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
+  cancel:()=>{draft=found=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
   acat:v=>{Actes.s.cat=+v;draw();scrollTo(0,0)},amode:v=>{Actes.s.mode=v;draw()},aview:v=>{Actes.s.view=v;draw()},
   sat:v=>{S.sat=v==='1';save();draw()},
@@ -232,13 +251,14 @@ const A={
     if(busy)return;
     msg='';const d=draft;
     if(!d.name.trim())msg='Indiquez un nom ou des initiales.';
+    else if(d.tel?.trim()&&(dial(d.tel).length<3||/^0[1-9]/.test(dial(d.tel))&&dial(d.tel).length!==10))msg='Vérifiez le téléphone : un numéro français compte 10 chiffres.';
     else if(!d.days.length)msg='Choisissez au moins un jour de passage.';
     else if(d.passes.some(x=>x.from&&x.to&&x.from>x.to))msg='« Pas avant » doit précéder « Au plus tard ».';
     else if(!d.address.trim()&&d.lat==null)msg='Indiquez une adresse.';
     if(msg)return draw();
     if(!await autoLocate(d))return;
     delete d.isNew;delete d.sample;d.passes.forEach(x=>x.care=x.care.trim()||'Soin');
-    draft=found=null;change(saved(d),()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});
+    draft=found=null;change(saved(d),()=>{const i=S.patients.findIndex(p=>p.id===d.id);i<0?S.patients.push(d):S.patients[i]=d;for(const k in S.days)S.days[k].order=[]});scrollTo(0,0);
   },
   savehome:async()=>{
     if(busy)return;const h=home;msg=h.address.trim()?'':'Indiquez une adresse.';if(msg)return draw();
@@ -263,7 +283,7 @@ document.addEventListener('input',e=>{const {f,i,s}=e.target.dataset,v=e.target.
   shot()});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
-const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
+const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;backup=d.backup||'';date=d.date||date}draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

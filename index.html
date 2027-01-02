@@ -3,6 +3,7 @@
 <title>Ma tournée infirmière</title>
 <meta name="claude:search" content="Application de planification de tournée pour infirmière libérale. On saisit ses patients, leurs soins, durées et horaires, et la page calcule l'ordre de passage de la journée, avec heures estimées, plan schématique et suivi des visites faites. Un onglet permet de chercher un acte dans la nomenclature NGAP, avec cotation, tarif et conditions. Un autre aide à coter : on décrit les soins, on répond à des questions, on obtient les lignes à facturer. Écran de téléphone sobre, blanc et gris avec un bleu discret, avec trois styles colorés au choix, en français.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma tournée">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -56,6 +57,10 @@ ol>.v{gap:0 10px;padding:11px 0}.bar{flex-wrap:nowrap}.bar>*{flex:1 1 auto;justi
 .acts button[aria-pressed=true]{background:var(--soft);color:var(--bg)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.off strong,.off strong~*,.off .top~div:not(.acts){opacity:.6}.off .sw{opacity:1!important}
 .sw{flex:none;display:flex;align-items:center;gap:8px;background:none;padding:0;font-size:15px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--soft);padding:3px}.sw i::after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg)}.sw[aria-checked=true] i{background:var(--go)}.sw[aria-checked=true] i::after{margin-left:20px}
+/* Le nom ouvre la fiche ; sa zone tactile couvre toute la bulle, sous les autres boutons */
+ol>.v{position:relative}.open{background:none;padding:0;min-height:0;font:inherit;color:inherit;text-align:start;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}.open::after{content:"";position:absolute;inset:0}li .sw,li .acts,li .box{position:relative;z-index:1}li .top~div:not(.acts,.box){pointer-events:none}
+.acts .call{min-width:46px;gap:7px;justify-content:center}.call svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.fname{margin:6px 0 2px}.fname h2{margin:0;overflow-wrap:anywhere}dl{margin:18px 0 0}dt{font-size:14px;font-weight:600;color:var(--soft)}dd{margin:0;padding:2px 0 12px;overflow-wrap:anywhere}dt:not(:first-child){border-top:1px solid var(--line);padding-top:10px}.pre{white-space:pre-wrap}
 [hidden]{display:none!important}
 .box{scroll-margin-bottom:calc(84px + var(--sb))}button.danger{background:var(--hot);color:var(--on)}.box p{margin-top:0}.box #keep{background:var(--bg);border:1px solid var(--line)}
 .box,#ask{background:var(--zone);border-radius:8px;padding:12px 14px;margin:16px 0}#ask h2{margin:4px 0 12px;outline:0}#cot>.row{margin-top:10px}
