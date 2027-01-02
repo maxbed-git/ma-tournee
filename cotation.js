@@ -1,12 +1,12 @@
 // Onglet Cotation : description des soins -> questions -> lignes à facturer. Les règles sont dans moteur.js.
-// La description est lue sur l'appareil, par mots-clés ; rien n'est envoyé ni enregistré.
+// La description est lue sur l'appareil, par mots-clés ; rien n'est envoyé. Seule une cotation enregistrée dans la tournée est gardée (app.js).
 const Cotation=(()=>{
 const $=i=>document.getElementById(i),M=MOTEUR;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const nb=n=>String(n).replace(".",","),eur=c=>c==null?"à vérifier":(c/100).toFixed(2).replace(".",",")+"\u00a0€";
 const EX=["Dextro et insuline, patiente en BSC, toilette complète, dimanche matin","Pansement d'ulcère avec bandes de compression, et prise de sang","Ablation d'agrafes et Lovenox en sous-cutané","Perfusion d'antibiotique sur Picc line"];
 const vide=()=>({txt:"",soins:[],f:{},inconnus:[],msg:"",on:false,edit:null,u:0,ctx:null});
-let S=vide(),ask=null,zone=()=>0,snap=()=>{};
+let S=vide(),ask=null,zone=()=>0,snap=()=>{},keep=()=>{};
 const code=l=>l.code==="Nuit"?"Majoration de nuit":l.code==="Dimanche"?"Majoration dimanche, férié":l.code+(l.coef==null?"":" "+(l.half?nb(l.plein)+"/2":nb(l.coef)))+(l.q>1||/^IK/.test(l.code)?" × "+nb(l.q):"");
 const mont=l=>l.cents==null?null:Math.round(l.cents*l.q);
 
@@ -28,6 +28,11 @@ function draw(focus){
   if(r&&!ask)result(r);
   if(focus){const e=ask?$("ask").querySelector("h2"):$("out").querySelector("h2");e?.focus({preventScroll:true});(ask?$("ask"):$("out")).scrollIntoView({block:"nearest"})}
 }
+// Réponses durables à retenir dans la fiche : cochées d'office si elles complètent, pas si elles contredisent
+const DUR={forfait:"forfait BSI",dist:"distance",km:"kilomètres",cancer:"immunodéprimé ou cancéreux"};
+const neuves=()=>Object.keys(DUR).filter(k=>S.f[k]!=null&&!(k==="km"&&S.f.dist==="ifd")&&String(S.f[k])!==String(S.ctx.bill[k]??""));
+function garder(){if(!S.ctx)return"";const n=neuves(),ch=n.some(k=>S.ctx.bill[k]!=null);
+  return(n.length?`<label class="chk"><input type="checkbox" id="ret" ${ch?"":"checked"}><span>${ch?"Mettre à jour la fiche":"Retenir pour les prochaines fois"}<small>${esc(n.map(k=>DUR[k]).join(", "))}</small></span></label>`:"")+`<button class="main" id="keepc">${S.ctx.rec?"Mettre à jour dans la tournée":"Enregistrer dans la tournée"}</button>`}
 function result(r){
   const rep=r.answered.map(k=>{const d=M.F[k];if(d)return[k,d.c,d.num?nb(S.f[k]):d.o.find(o=>o[0]===S.f[k])?.[1]];
     const g=M.G[k.split(":")[1]];return[k,g.n,g.o.find(o=>o[0]===S.f[k])?.[1]]});
@@ -35,7 +40,7 @@ function result(r){
   const sup=r.hyp.filter(h=>h.sup),dit=r.hyp.filter(h=>!h.sup);
   $("out").innerHTML=`<h2 tabindex="-1">${r.lignes.length?"Lignes à facturer":"Rien à facturer pour ce passage"}</h2>`+
    r.lignes.map(l=>`<div class="li"><b>${esc(code(l))}</b><span class="e">${eur(mont(l))}</span><p>${esc(l.label)}</p>${l.why?`<p class="soft">${esc(l.why)}</p>`:""}<p class="soft">${esc(l.ref)}</p></div>`).join("")+
-   (r.lignes.length?`<div class="tot"><span>Total</span><span>${eur(r.total)}</span></div><button class="main" id="copy">Copier les lignes</button>`:"")+
+   (r.lignes.length?`<div class="tot"><span>Total</span><span>${eur(r.total)}</span></div>`:"")+garder()+(r.lignes.length?`<button ${S.ctx?"":'class="main" '}id="copy">Copier les lignes</button>`:"")+
    (sup.length?`<section><h2>Supposé, à corriger si besoin</h2>${sup.map(h=>ligne(h.k,h.c,h.v)).join("")}</section>`:"")+
    (r.notes.length?`<section class="warn"><h2>À vérifier</h2><ul>${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></section>`:"")+
    (r.exclus.length?`<section><h2>Non facturé</h2><ul>${r.exclus.map(e=>`<li><b>${esc(e[0])}</b> : ${esc(e[1])}</li>`).join("")}</ul></section>`:"")+
@@ -53,7 +58,9 @@ function analyser(t){
   m.push(d.soins.length?"Lecture par mots-clés : vérifiez les soins retenus.":"Aucun soin reconnu. Précisez la description ou ajoutez le soin à la main.");
   if(old())m.push(old());return m.join(" ")}
 // Depuis la tournée : même visite déjà ouverte, on retrouve les réponses ; sinon nouvelle lecture
-function open(ctx,t){if(S.ctx?.key===ctx.key)return;S={...vide(),u:S.u,ctx};if(t){const m=analyser(t);S.msg=m}}
+function open(ctx,t){if(S.ctx?.key===ctx.key&&S.on){S.ctx=ctx;S.f={...ctx.f,...S.f};return}
+  const r=ctx.rec;if(r){S={...vide(),...JSON.parse(JSON.stringify({txt:r.txt,soins:r.soins,f:r.f,u:r.u})),on:true,ctx,msg:"Cotation déjà enregistrée dans la tournée."};return}
+  S={...vide(),u:S.u,ctx};if(t){const m=analyser(t);S.msg=m}}
 const liste=[...Object.keys(M.G),...Object.keys(M.HORS),...Object.keys(M.IDS)].map(id=>({id,t:M.norm(M.nom(id)+" "+(M.IDS[id]?M.IDS[id][0]+" "+(M.ROW[M.IDS[id][0]].r[4]||""):""))}));
 const PAGE=`<div id="cot"><div id="from" hidden><button class="lk" data-a="totour">‹ Retour à la tournée</button><p><b></b><br><span class="soft"></span></p></div><label for="txt">Décrivez les soins faits chez le patient, sans son nom ni son adresse</label><textarea id="txt" rows="4" placeholder="Exemple : pansement d'ulcère avec bandes, prise de sang, à domicile un dimanche"></textarea>
 <div class="row"><button class="main" id="go">Trouver les cotations</button><button id="new" hidden>Nouveau patient</button></div>
@@ -61,9 +68,9 @@ const PAGE=`<div id="cot"><div id="from" hidden><button class="lk" data-a="totou
 <div id="home"><h2>Exemples à essayer</h2><div class="opt" id="ex">${EX.map(e=>`<button>${esc(e)}</button>`).join("")}</div></div>
 <section id="ask" hidden></section><div id="out" hidden></div>
 <section id="care" hidden><h2>Soins retenus</h2><div id="list"></div><label for="add">Ajouter un soin</label><input id="add" type="search" autocomplete="off"><div class="opt" id="sug"></div></section>
-<p class="soft">Description lue sur cet appareil, sans envoi ni enregistrement. Cotations de la NGAP en vigueur au ${esc(BASE.label)}, montants du tableau d'ameli au 6 novembre 2026. Les actes de pratique avancée (IPA) ne sont pas pris en charge. Seul le texte officiel fait foi.</p></div>`;
-function mount(app,getZone,onChange){
-zone=getZone;snap=onChange;app.innerHTML=PAGE;$("txt").value=S.txt;
+<p class="soft">Description lue sur cet appareil, sans aucun envoi. Seules les cotations enregistrées dans la tournée sont gardées, sur cet appareil. Cotations de la NGAP en vigueur au ${esc(BASE.label)}, montants du tableau d'ameli au 6 novembre 2026. Les actes de pratique avancée (IPA) ne sont pas pris en charge. Seul le texte officiel fait foi.</p></div>`;
+function mount(app,getZone,onChange,onKeep){
+zone=getZone;snap=onChange;keep=onKeep;app.innerHTML=PAGE;$("txt").value=S.txt;
 $("ex").onclick=e=>{const b=e.target.closest("button");if(b){S.ctx=null;$("txt").value=b.textContent;lire()}};
 $("go").onclick=lire;
 $("txt").oninput=()=>{S.txt=$("txt").value};
@@ -80,6 +87,8 @@ $("add").oninput=()=>{const w=M.norm($("add").value).split(/\s+/).filter(Boolean
 $("sug").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.soins.push({id:b.dataset.id,n:1,u:"s"+S.u+++"x"});$("add").value="";$("sug").innerHTML="";fin()};
 $("out").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.e){const k=b.dataset.e;if(M.F[k])S.edit=k;else delete S.f[k];return fin()}
+  if(b.id==="keepc"){const r=$("out").lignes,o=$("ret")?.checked?Object.fromEntries(neuves().map(k=>[k,S.f[k]])):null;
+    return keep(S.ctx,{t:r.total,av:r.lignes.some(l=>l.cents==null),forf:r.lignes.some(l=>/^BS[ABC]$/.test(l.code)),txt:S.txt,...JSON.parse(JSON.stringify({soins:S.soins,f:S.f,u:S.u}))},o)}
   if(b.id==="copy"){const r=$("out").lignes,t=r.lignes.map(l=>code(l)+" : "+eur(mont(l))).join("\n")+"\nTotal : "+eur(r.total);
     try{await navigator.clipboard.writeText(t);b.textContent="Lignes copiées"}catch{b.textContent="Copie refusée par le navigateur"}}};
 say(S.msg||old());draw()}

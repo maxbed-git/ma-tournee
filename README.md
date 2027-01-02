@@ -14,7 +14,7 @@ Settings > Pages > Source : « Deploy from a branch », branche `main`, dossier 
 
 ## Données
 
-Ce dépôt ne contient que le code et des patients fictifs. Les fiches saisies restent dans le navigateur de l'appareil. Ne jamais ajouter ici une sauvegarde exportée depuis l'application.
+Ce dépôt ne contient que le code et des patients fictifs. Les fiches saisies, les informations de facturation et les cotations enregistrées restent dans le navigateur de l'appareil. Ne jamais ajouter ici une sauvegarde exportée depuis l'application.
 
 La recherche d'adresses envoie uniquement l'adresse saisie au service de géocodage de l'IGN (data.geopf.fr). La carte de la tournée charge les photos aériennes de l'IGN pour la zone de la tournée ; elle se désactive dans les Réglages.
 
