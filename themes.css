@@ -18,7 +18,8 @@
 :root[data-style]:not([data-style=classique]) .v :is(.acts button,.acts a),:root[data-style]:not([data-style=classique]) .v.done>button{background:var(--chip);color:var(--ink)}
 :root[data-style]:not([data-style=classique]) .v .acts :is([data-a=done],button[aria-pressed=true]){background:var(--ink);color:var(--bg)}:root[data-style]:not([data-style=classique]) .v .acts .go{background:var(--go);color:var(--on)}
 :root[data-style]:not([data-style=classique]) .cats button{border:0;border-radius:20px;padding:13px 14px;margin:8px 0;background:var(--c1)}
-:root[data-style]:not([data-style=classique]) .tag{border-color:currentColor}:root[data-style]:not([data-style=classique]) .fab{border-radius:27px}
+:root[data-style]:not([data-style=classique]) .tag{border-color:currentColor}:root[data-style]:not([data-style=classique]) .fab{border-radius:28px}
+:root[data-style]:not([data-style=classique]) #plist .v{border-radius:18px;padding:6px 7px 6px 9px;margin:6px 0}:root[data-style]:not([data-style=classique]) #plist .off{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}:root[data-style]:not([data-style=classique]) #plist a{border-radius:14px}
 :root[data-style]:not([data-style=classique]) nav{border:0;border-radius:26px 26px 0 0;box-shadow:0 -4px 20px #0002}:root[data-style]:not([data-style=classique]) nav button{border-radius:20px}:root[data-style]:not([data-style=classique]) nav button[aria-current=page]{background:var(--go);color:var(--on)}
 @media(max-width:350px){:root[data-style]:not([data-style=classique]) .acts>*{font-size:13px;padding-inline:3px}:root[data-style]:not([data-style=classique]) .acts{gap:4px}:root[data-style]:not([data-style=classique]) .bar :is([data-a=up],[data-a=down]){flex-basis:40px}}
 :root[data-style=tropical]:not([data-style=classique]) header{background:radial-gradient(circle at 100% 0,#ffc93c 0 90px,transparent 91px),radial-gradient(circle at 0 100%,#ff7a59 0 110px,transparent 111px),var(--band)}

@@ -70,12 +70,12 @@ function mapSvg(pl){
 }
 const NAV={google:'Google Maps',waze:'Waze',apple:'Plans'};
 const navApp=()=>NAV[S.nav]?S.nav:'google';
-const goBtn=p=>{
+const goBtn=(p,text='Y aller')=>{
   const q=encodeURIComponent(p.address||`${p.lat},${p.lon}`);
   const url={google:`https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving`,
     waze:`https://waze.com/ul?${p.lat!=null&&!p.sample&&!/rue|commune/.test(p.approx||'')?`ll=${p.lat}%2C${p.lon}`:`q=${q}`}&navigate=yes`,
     apple:`https://maps.apple.com/?daddr=${q}&dirflg=d`}[navApp()];
-  return `<a class="go" href="${url}" target="_blank" rel="noopener" aria-label="Y aller avec ${NAV[navApp()]}">Y aller</a>`;
+  return `<a class="go" href="${url}" target="_blank" rel="noopener" aria-label="Y aller avec ${NAV[navApp()]}">${text}</a>`;
 };
 const TEL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3.2l1.6 4.4-2.1 1.5a12 12 0 0 0 6.4 6.4l1.5-2.1L21 14.8V18a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg>';
 const CIV=/^(?:mme|mlle|mr|m|madame|mademoiselle|monsieur)\.?\s+/i;
@@ -134,11 +134,17 @@ const passForm=(x,i)=>{
   return `<div class="pass"><label for="care${i}">Soin</label><input id="care${i}" data-i="${i}" data-f="care" value="${esc(x.care)}">${one?`<label class="chk"><input type="checkbox" id="blood${i}" data-a="blood" data-v="${i}" ${x.blood?'checked':''}>Prise de sang<span class="soft">avant ${bloodMax().replace(/^0/,'')}</span></label>`:''}<div class="fields ${one?'two':''}">${(one?['date','dur','from','to']:['dur','from','to']).map(f=>{const [l,t]=F[f];
     return `<div><label for="${f+i}">${l}</label>${box(t,`<input id="${f+i}" type="${t}" data-i="${i}" data-f="${f}" ${f==='dur'?`min="1" inputmode="numeric" value="${esc(x[f])}"`:`data-val="${esc(x[f])}"`}>`)}</div>`}).join('')}</div>
   <div class="row pa"><button data-a="clr" data-v="${i}" id="clr${i}" ${x.from||x.to?'':'hidden'}>Effacer les heures</button><button data-a="rmpass" data-v="${i}">Retirer ce soin</button></div></div>`};
+// Liste compacte : interrupteur, nom, une ligne de soins (heures d'abord, pour rester lisibles si le texte est coupé), appel, itinéraire
+const PIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.5-4.2-7-7.7-7-11a7 7 0 0 1 14 0c0 3.3-2.5 6.8-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+const row=p=>{
+  const care=(x,d='')=>{const h=[d,x.from&&x.to?`${x.from}–${x.to}`:when(x).slice(2,-1)].filter(Boolean).join(' ');return (h?`<b>${h}</b> `:'')+esc(x.care)};
+  const l=[...regular(p).map(x=>care(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>care(x,dateText(x.date)))];
+  return `<li class="v ${p.off?'off':''}">${sw(p)}<div class="tx"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong><div>${p.off?'<b>Arrêt</b> · ':''}${l.join(' · ')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div></div>${callBtn(p)}${goBtn(p,PIN)}</li>`};
 // Recherche dans la liste : nom, prénom, adresse ou téléphone, sans tenir compte des accents
 const plain=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,' ').toLowerCase();
 function plist(){
   const q=plain(find).split(/\s+/).filter(Boolean),n=find.replace(/[\s.\-]/g,''),found=S.patients.filter(p=>{const t=plain(full(p)+' '+(p.address||''));return q.every(w=>t.includes(w))||/^\+?\d{2,}$/.test(n)&&dial(p.tel).includes(n)});
-  return found.length||!q.length?`<ol>${found.sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts">${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`:`<p role="status">Aucun patient trouvé pour « ${esc(find.trim())} ».</p>`;
+  return found.length||!q.length?`<ol>${found.sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(row).join('')}</ol>`:`<p role="status">Aucun patient trouvé pour « ${esc(find.trim())} ».</p>`;
 }
 // Le champ de recherche est au-dessus du début de la liste : on le découvre en tirant la liste vers le bas
 function toTop(){const f=$('.find');scrollTo(0,f&&!find?f.getBoundingClientRect().bottom+scrollY-parseFloat(getComputedStyle(document.body).paddingTop):0)}
@@ -146,7 +152,7 @@ function patients(){
   $('#head').innerHTML=`<h1>${draft?(draft.isNew?'Nouveau patient':'Modifier le patient'):'Patients'}</h1>`;
   const seen=!draft&&view&&S.patients.find(p=>p.id===view);
   if(seen){$('#head').innerHTML='<h1>Fiche patient</h1>';$('#app').innerHTML=fiche(seen);return}
-  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un patient</button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton en bas à droite.</p>'}${S.patients.length?`<div class="find"><input id="pq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Rechercher un patient" placeholder="Rechercher un patient" value="${esc(find)}"></div>`:''}<div id="plist">${plist()}</div>`;return}
+  if(!draft){$('#app').innerHTML=`<button class="main fab" data-a="new" aria-label="Ajouter un patient"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>${S.patients.length?'':'<h2>Aucun patient</h2><p>Ajoutez votre premier patient avec le bouton « + » en bas à droite.</p>'}${S.patients.length?`<div class="find"><input id="pq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Rechercher un patient" placeholder="Rechercher un patient" value="${esc(find)}"></div>`:''}<div id="plist">${plist()}</div>`;return}
   const d=draft;
   $('#app').innerHTML=`<h2>${d.isNew?'Nouveau patient':'Modifier le patient'}</h2><label for="pname">Nom ou initiales</label><input id="pname" data-f="name" value="${esc(d.name)}" autocomplete="off"><label for="pfirst">Prénom (facultatif)</label><input id="pfirst" data-f="first" value="${esc(d.first)}" autocomplete="off"><label for="ptel">Téléphone</label><input id="ptel" type="tel" data-f="tel" value="${esc(d.tel)}" autocomplete="off">${locate(d,'p')}
   <h2>Soins</h2>${d.passes.length?'':'<p class="soft">Aucun soin pour l’instant.</p>'}
