@@ -218,21 +218,38 @@ function patients(){
 const LIEUX={cab:'Cabinet',dom:'Domicile'},depart=()=>LIEUX[S.from]?S.from:'cab';
 const adresse=k=>k===depart()?S.home:S.places?.[k]?.address?S.places[k]:null;
 const setDepart=(k,h)=>{const old=depart();S.places={...S.places,[old]:S.home,[k]:h};S.home=h;S.from=k;reorder()};
-let home=null,lieu=null,backup='';
+let home=null,lieu=null,backup='',sec='';
+// Réglages : un menu de thèmes, puis une page par thème
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const SECS={
+  tour:['Ma tournée','<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',()=>`Départ du ${LIEUX[depart()].toLowerCase()} à ${hm(mins(S.start)??420)}, ${esc(S.speed)} km/h`],
+  carte:['Carte et itinéraire','<path d="M20 4L4 11l7 2 2 7z"/>',()=>`${NAV[navApp()]}, carte ${S.sat===false?'désactivée':'activée'}`],
+  soins:['Soins et cotation','<path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10.5h9M4 13.5h9"/>',()=>`Prise de sang avant ${bloodMax().replace(/^0/,'')}, ${ZONES[+S.zone||0]}`],
+  look:['Apparence','<circle cx="12" cy="12" r="8.5"/><path d="M9 9h.01M15 9h.01M8.5 14h.01M13 16h.01"/>',()=>`${STYLES[S.style]?STYLES[S.style][0]:'Classique'}, mode sombre ${{dark:'activé',light:'désactivé'}[S.theme]||'automatique'}`],
+  data:['Sauvegarde','<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>',()=>'Copier ou restaurer mes données'],
+  priv:['Confidentialité','<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',()=>'Ce qui est gardé ou envoyé']};
+const ZONES=['Métropole','DROM et Mayotte'];
+const ligne=(id,t,aide,type,val)=>`<div class="ln"><label for="s${id}">${t}${aide?`<small>${aide}</small>`:''}</label>${box(type,`<input id="s${id}" type="${type}" data-s="${id}" ${type==='number'?'inputmode="numeric"':''} value="${esc(val)}">`)}</div>`;
+const PAGES={
+  tour(){
+    lieu??=depart();home??={...(adresse(lieu)||{address:'',lat:null,lon:null})};const d=depart(),nom=LIEUX[lieu].toLowerCase();
+    return `<h3>Départ et retour</h3><div class="blc">${Actes.seg('lieu',lieu,Object.entries(LIEUX))}<p class="${lieu===d?'soft':'hot'}">${lieu===d?`La tournée part du ${nom} et y revient.`:`Adresse du ${nom} à renseigner. En attendant, la tournée part toujours du ${LIEUX[d].toLowerCase()}.`}</p>${locate(home,'h').replace('>Adresse<',`>Adresse du ${nom}<`)}<button class="main" data-a="savehome">Enregistrer le ${nom}</button></div>
+  <h3>Calcul des trajets</h3><div class="blc">${ligne('start','Heure de début','','time',S.start)}${ligne('speed','Vitesse moyenne (km/h)','Ville 20 à 25, campagne 45 à 55','number',S.speed)}${ligne('park','Stationnement (min)','Ajouté à chaque trajet','number',S.park)}</div>`},
+  carte:()=>`<h3>Bouton « Y aller »</h3><div class="blc">${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p></div>
+  <h3>Carte en haut de la tournée</h3><div class="blc"><div class="ln"><span>Afficher la carte<small>Sans elle, aucune photo aérienne n’est chargée</small></span><button class="sw" role="switch" aria-checked="${S.sat!==false}" aria-label="Afficher la carte" data-a="sat" data-v="${S.sat===false?1:0}"><i></i></button></div></div>`,
+  soins:()=>`<h3>Prise de sang</h3><div class="blc">${ligne('blood','Heure maxi','','time',bloodMax())}<p class="soft">Appliquée quand vous cochez « Prise de sang » dans un soin unique. Les soins déjà enregistrés gardent leur heure.</p></div>
+  <h3>Tarifs des actes</h3><div class="blc">${Actes.seg('zone',String(+S.zone||0),ZONES.map((z,i)=>[String(i),z]))}</div>`,
+  look:()=>`<h3>Style</h3><div class="blc deux">${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}</div>
+  <h3>Mode sombre</h3><div class="blc">${Actes.seg('theme',S.theme||'auto',[['auto','Auto'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Auto suit le réglage de l’iPhone.</p></div>`,
+  data:()=>`<div class="blc"><p>Vos données sont seulement sur cet appareil. Faites une sauvegarde chaque semaine et gardez-la en lieu sûr.</p><button class="main" data-a="export">Créer et copier une sauvegarde</button></div>
+  <h3>Texte de la sauvegarde</h3><div class="blc"><label for="bk">À conserver, ou à coller ici pour restaurer</label><textarea id="bk" rows="5">${esc(backup)}</textarea><button data-a="import">Restaurer ce texte</button><p class="soft">Restaurer remplace toutes les données de l’application.</p></div>`,
+  priv:()=>`<div class="blc"><p>Les fiches restent dans ce navigateur, sur cet appareil.</p><p>« Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie.</p><p>Le bouton téléphone transmet le numéro à l’application Téléphone.</p><p>« Ajouter aux contacts » ouvre Safari avec le nom, l’adresse et le numéro, jamais les soins ni la note ; rien n’est envoyé sur internet, mais Safari peut en garder la trace dans son historique.</p><p>Les informations de facturation et les cotations enregistrées restent sur cet appareil et dans vos sauvegardes ; le détail des cotations est effacé après un mois.</p><p>Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p></div>`};
 function settings(){
-  lieu??=depart();home??={...(adresse(lieu)||{address:'',lat:null,lon:null})};const d=depart(),nom=LIEUX[lieu].toLowerCase();$('#head').innerHTML='<h1>Réglages</h1>';
-  $('#app').innerHTML=`<h2>Départ et retour de la tournée</h2>${Actes.seg('lieu',lieu,Object.entries(LIEUX))}<p class="${lieu===d?'soft':'hot'}">${lieu===d?`La tournée part du ${nom} et y revient.`:`Adresse du ${nom} à renseigner. En attendant, la tournée part toujours du ${LIEUX[d].toLowerCase()}.`}</p>${locate(home,'h').replace('>Adresse<',`>Adresse du ${nom}<`)}<button class="main" data-a="savehome" style="margin-top:10px">Enregistrer le ${nom}</button>
-  <h2>Calcul</h2><div class="fields">${[['start','Début','time'],['speed','Vitesse (km/h)','number'],['park','Stationnement (min)','number']].map(([k,l,t])=>`<div><label for="s${k}">${l}</label>${box(t,`<input id="s${k}" type="${t}" data-s="${k}" value="${esc(S[k])}">`)}</div>`).join('')}</div><p class="soft">En ville, comptez 20 à 25 km/h ; à la campagne, 45 à 55.</p>
-  <h2>Prise de sang</h2><div class="fields"><div><label for="sblood">Heure maxi</label>${box('time',`<input id="sblood" type="time" data-s="blood" value="${bloodMax()}">`)}</div></div><p class="soft">Appliquée quand vous cochez « Prise de sang » dans un soin unique. Les soins déjà enregistrés gardent leur heure.</p>
-  <h2>Bouton « Y aller »</h2>${Actes.seg('nav',navApp(),Object.entries(NAV))}<p class="soft">L’itinéraire s’ouvre directement dans l’application choisie.</p>
-  <h2>Carte en haut de la tournée</h2>${Actes.seg('sat',S.sat===false?'0':'1',[['1','Activée'],['0','Désactivée']])}<p class="soft">Désactivée, la carte disparaît et aucune photo aérienne n’est chargée.</p>
-  <h2>Style</h2>${Actes.seg('style',STYLES[S.style]?S.style:'classique',Object.entries(STYLES).map(([k,[n,...c]])=>[k,`<span class="dots" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}`]))}
-  <h2>Mode sombre</h2>${Actes.seg('theme',S.theme||'auto',[['auto','Automatique'],['dark','Activé'],['light','Désactivé']])}<p class="soft">Automatique suit le réglage de l’iPhone.</p>
-  <h2>Tarifs des actes</h2>${Actes.seg('zone',String(+S.zone||0),[['0','Métropole'],['1','DROM et Mayotte']])}
-  <h2>Données et confidentialité</h2><p>Les fiches restent dans ce navigateur, sur cet appareil. « Localiser l’adresse » et l’enregistrement d’un patient envoient uniquement l’adresse au service public de l’IGN, la carte lui demande les images de la zone de la tournée, et « Y aller » transmet l’adresse à l’application d’itinéraire choisie. Le bouton téléphone transmet le numéro à l’application Téléphone. « Ajouter aux contacts » ouvre Safari avec le nom, l’adresse et le numéro, jamais les soins ni la note ; rien n’est envoyé sur internet, mais Safari peut en garder la trace dans son historique. Les informations de facturation et les cotations enregistrées restent sur cet appareil et dans vos sauvegardes ; le détail des cotations est effacé après un mois. Préférez des initiales et gardez le code de verrouillage de l’iPhone actif.</p>
-  <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
+  $('#head').innerHTML='<h1>Réglages</h1>';const c=SECS[sec];
+  $('#app').innerHTML=`<div class="sets">${c?`<button class="lk" data-a="sec" data-v="">‹ Réglages</button><h2>${c[0]}</h2>${PAGES[sec]()}`
+    :`<h2>Réglages</h2>${Object.entries(SECS).map(([k,[t,i,r]])=>`<button class="set" data-a="sec" data-v="${k}"><span class="ic">${svg(i)}</span><span><strong>${t}</strong><small>${r()}</small></span>${svg('<path d="M9 5l7 7-7 7"/>')}</button>`).join('')}`}</div>`;
 }
-const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,lieu,backup,date}));
+const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,lieu,sec,backup,date}));
 // La validation affichée suit toujours ce qui est enregistré sur la visite
 function cotation(){const c=Cotation.state().ctx;if(c)c.rec=recOf(S.days[c.date]||{},c.ids[0])||null;$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot,keepCote,nextCote)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
@@ -317,7 +334,8 @@ async function geo(){
 const A={
   open:v=>{listY=scrollY;removing=null;view=v;draw();toTop()},back:()=>{view=null;draw();scrollTo(0,listY)},
   lieu:v=>{if(busy||v===lieu)return;const h=adresse(v);lieu=v;home=found=null;msg='';if(h&&v!==depart())change(`Départ du ${LIEUX[v].toLowerCase()}`,()=>setDepart(v,h));else draw()},
-  tab:v=>{tab=v;find='';view=draft=lieu=home=found=removing=null;msg='';draw();toTop()},day:v=>{const away=v<iso(new Date())||date<iso(new Date());date=v;draw();if(away)scrollTo(0,0)},undo:()=>{$('#toast').hidden=true;if(tab==='settings')lieu=home=found=null;undo?.()},
+  sec:v=>{if(busy)return;sec=v;lieu=home=found=null;msg='';draw();scrollTo(0,0)},
+  tab:v=>{tab=v;find=sec='';view=draft=lieu=home=found=removing=null;msg='';draw();toTop()},day:v=>{const away=v<iso(new Date())||date<iso(new Date());date=v;draw();if(away)scrollTo(0,0)},undo:()=>{$('#toast').hidden=true;if(tab==='settings')lieu=home=found=null;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
   done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60},`<button data-a="cote" data-v="${esc(v)}">Coter</button>`),
   faites:()=>$('#faites').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),
@@ -403,7 +421,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pq')e
 document.addEventListener('change',e=>{if(!/^(time|date)$/.test(e.target.type))return;typed(e);if(e.target.dataset.s&&!e.target.value)e.target.value=e.target.dataset.s==='blood'?bloodMax():S[e.target.dataset.s]});
 const hot=window.claude?.hot;let w=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;if(tab==='tour')draw()}});
-const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;lieu=d.lieu||null;backup=d.backup||'';date=d.date||date}draw()};
+const boot=d=>{if(d?.tab){Object.assign(Actes.s,d.actes);Cotation.restore(d.cot);tab=d.tab;draft=d.draft;view=d.view||null;home=d.home;lieu=d.lieu||null;sec=d.sec||'';backup=d.backup||'';date=d.date||date}draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 if('serviceWorker' in navigator&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
