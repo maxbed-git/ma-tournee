@@ -22,8 +22,8 @@ S.cotFrom??=iso(new Date()); // premier jour suivi par la cotation : avant, rien
 let saveOk=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch{saveOk=false}};
 let removing=null,busy=false,tab='tour',date=iso(new Date()),draft=null,view=null,listY=0,found=null,msg='',err='',find='',billOpen=false,undo=null,timer;
-const toast=(t,u)=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3000)};
-const change=(t,f)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()})};
+const toast=(t,u,more='')=>{undo=u;$('#toast').innerHTML=`<span>${esc(t)}</span>${more}${u?'<button data-a="undo">Annuler</button>':''}`;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3000)};
+const change=(t,f,more)=>{const old=JSON.stringify(S);f();save();draw();toast(t,()=>{S=JSON.parse(old);save();draw()},more)};
 const dayOf=k=>{const [y,m,d]=k.split('-');return new Date(y,m-1,d)};
 const day=()=>S.days[date]??={order:[],done:{},skip:[]};
 const opt=()=>({speed:+S.speed||25,park:+S.park||0});
@@ -110,6 +110,7 @@ function fiche(p){
   ${p.passes.length?'':'<dt>Soins</dt><dd class="soft">Aucun soin</dd>'}${regular(p).length?`<dt>Soins réguliers</dt><dd>${regular(p).map(x=>`<div>${esc(x.care)}${when(x)} · ${esc(x.dur)} min</div>`).join('')}<div class="soft">${daysText(p)||'aucun jour choisi'}</div></dd>`:''}
   ${single(p).length?`<dt>Soins uniques</dt><dd>${single(p).map(x=>`<div><b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)} · ${esc(x.dur)} min${S.days[x.date]?.done[x.id]!=null?' <span class="tag">Fait</span>':x.date<iso(new Date())?' <span class="tag">Date passée</span>':''}</div>`).join('')}</dd>`:''}${billList(bill(p)).length?`<dt>Facturation</dt><dd>${billList(bill(p)).map(t=>`<div>${esc(t)}</div>`).join('')}</dd>`:''}${p.note?`<dt>Note</dt><dd class="pre">${esc(p.note)}</dd>`:''}</dl>`;
 }
+const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.7 4.7L19 7.5"/></svg>';
 const UNDO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11H9"/></svg>';
 // Jours fériés nationaux (Pâques par l'algorithme de Meeus)
 const ferie=d=>{
@@ -135,11 +136,13 @@ const KEEP=31,ago=n=>{const d=new Date();return iso(new Date(d.getFullYear(),d.g
 // Les détails de cotation de plus d'un mois sont effacés : ils ne sont plus consultables
 for(const k in S.days)if(k<ago(KEEP))delete S.days[k].cot;
 const previous=()=>Object.keys(S.days).filter(k=>k<iso(new Date())&&k>=S.cotFrom&&k>=ago(KEEP)).sort().reverse().map(k=>[k,bilan(k)]).filter(([,b])=>b.n);
+// r absent : la validation est annulée
+const nextCote=ctx=>on(ctx.date,()=>{const {done,D}=plan(),v=done.find(v=>!recOf(D,v.id));return v&&{id:v.id,nom:full(v.p)}});
 function keepCote(ctx,r,retenir){
-  tab='tour';date=ctx.date;
-  change(`Cotation enregistrée : ${euro(r.t)}`,()=>{const D=day();D.cot=[...(D.cot||[]).filter(o=>!o.ids.some(i=>ctx.ids.includes(i))),{ids:ctx.ids,...r}];
-    const p=retenir&&S.patients.find(p=>p.id===ctx.pid);if(p)p.bill=bill({bill:{...p.bill,...retenir}})});
-  scrollTo(0,tourY);
+  date=ctx.date;const D=day();clearTimeout(timer);$('#toast').hidden=true;
+  D.cot=[...(D.cot||[]).filter(o=>!o.ids.some(i=>ctx.ids.includes(i))),...(r?[{ids:ctx.ids,...r}]:[])];
+  const p=retenir&&S.patients.find(p=>p.id===ctx.pid);if(p)p.bill=bill({bill:{...p.bill,...retenir}});
+  save();draw();scrollTo(0,0);
 }
 let tourY=0;
 function tour(){
@@ -151,8 +154,8 @@ function tour(){
   const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
   const B=bilan(date),prev=date===today?previous():[],late=prev.filter(([,b])=>b.reste).at(-1);
   const coteBtn=v=>{const r=recOf(D,v.id),a=r&&done.findIndex(x=>r.ids.includes(x.id)),t=r&&(done[a]===v?euro(r.t)+(r.av?' +':''):`avec le ${a+1}`);
-    return r?`<button class="ct" data-a="cote" data-v="${v.id}" aria-label="Coté, ${t} : revoir ${esc(full(v.p))}"><small>Coté</small>${t}</button>`:`<button data-a="cote" data-v="${v.id}" aria-label="Coter ${esc(full(v.p))}">Coter</button>`};
-  const suivi=`${B.n?`<p id="suivi">${B.reste?`À coter : <b>${B.reste}</b>${B.t?' · ':''}`:'Tout est coté'}${B.reste&&!B.t?'':B.reste?`Coté : <b>${euro(B.t)}</b>`:` : <b>${euro(B.t)}</b>`}${B.av?' <span class="soft">(+ montants à vérifier)</span>':''}</p>`:''}${late?`<div class="row"><button data-a="day" data-v="${late[0]}">Il reste des soins à coter : ${dateText(late[0])}</button></div>`:''}`;
+    return r?`<button class="ct" data-a="cote" data-v="${v.id}" aria-label="Coté, ${t} : revoir ${esc(full(v.p))}"><small>${CHECK}Coté</small>${t}</button>`:`<button data-a="cote" data-v="${v.id}" aria-label="Coter ${esc(full(v.p))}">Coter</button>`};
+  const suivi=`${B.n?`<p id="suivi">${B.reste?`À coter : <b>${B.reste}</b>${B.t?' · ':''}`:'Tout est coté'}${B.reste&&!B.t?'':B.reste?`Coté : <b>${euro(B.t)}</b>`:` : <b>${euro(B.t)}</b>`}${B.av?' <span class="soft">(+ montants à vérifier)</span>':''}</p>`:''}`,rappel=late?`<div class="row"><button data-a="day" data-v="${late[0]}">Il reste des soins à coter : ${dateText(late[0])}</button></div>`:'';
   if(past){const no=list.length;$('#app').innerHTML=`<button class="lk" data-a="day" data-v="${today}">‹ Revenir à aujourd’hui</button>${suivi}<ol>${done.map((v,i)=>item(v,i)).join('')}</ol>${no?`<p class="soft">${no} visite${no>1?'s':''} non validée${no>1?'s':''} ce jour-là.</p>`:''}`;return}
   function item(v,i,s){return `<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(full(v.p))}</strong>${v.single?' <span class="tag">Soin unique</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
     s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}</div>
@@ -162,9 +165,11 @@ function tour(){
   ${saveOk?'':'<p class="hot">Ce navigateur ne permet pas d’enregistrer : vos saisies seront perdues à la fermeture.</p>'}
   ${missing.length?`<p class="hot">Adresse non localisée, trajet compté ${Planner.UNKNOWN} min : ${missing.map(p=>esc(full(p))).join(', ')}</p>`:''}
   ${n?`${pl.best?'':'<div class="row"><button class="main" data-a="optim">Recalculer le meilleur ordre</button></div>'}${list.length&&!pl.last?`<p>Départ à <b>${hm(pl.start)}</b> de ${esc(S.home.address)}</p>`:''}
-  ${suivi}<ol>${done.map((v,i)=>item(v,i)).join('')}${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
-  <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
-  ${!n&&late?suivi:''}${prev.length?`<h2>Jours précédents</h2><div class="prev">${prev.map(([k,b])=>`<button data-a="day" data-v="${k}"><span>${dateText(k)}</span><span>${b.reste?`<b>${b.reste} à coter</b>`:euro(b.t)}</span></button>`).join('')}</div>`:''}
+  ${late?rappel:''}${list.length&&B.reste?`<button class="lk" data-a="faites">${B.n} visite${B.n>1?'s':''} faite${B.n>1?'s':''}, ${B.reste} à coter ↓</button>`:''}
+  ${list.length?`<ol>${r.stops.map((s,i)=>(s.wait>=20?`<li class="gap">${s.wait>=60?'Pause possible':'Attente'} : ${span(s.wait)}</li>`:'')+item(s.v,done.length+i,s)).join('')}</ol>
+  <p class="soft">Trajets estimés à partir des distances et de votre vitesse moyenne, sans le trafic.</p>`:''}
+  ${done.length?`<h2 id="faites">Visites faites</h2>${suivi}<ol>${done.map((v,i)=>item(v,i)).join('')}</ol>`:''}`:'<h2>Aucune visite ce jour</h2><p>Ajoutez vos patients, la tournée se calcule toute seule.</p><button class="main" data-a="new">Ajouter un patient</button>'}
+  ${!n&&late?rappel:''}${prev.length?`<h2>Jours précédents</h2><div class="prev">${prev.map(([k,b])=>`<button data-a="day" data-v="${k}"><span>${dateText(k)}</span><span>${b.reste?`<b>${b.reste} à coter</b>`:euro(b.t)}</span></button>`).join('')}</div>`:''}
   ${pl.skipped.length?`<h2>Retirées ce jour</h2>${pl.skipped.map(v=>`<div class="v"><time>–</time><div><strong>${esc(full(v.p))}</strong><div>${esc(v.care)}</div><div class="acts"><button data-a="unskip" data-v="${v.id}">Remettre</button></div></div></div>`).join('')}`:''}`;
 }
 // iOS impose sa largeur aux champs d'heure : le cadre est porté par une boîte qui, elle, respecte la colonne
@@ -224,7 +229,8 @@ function settings(){
   <label for="bk">Sauvegarde (texte à conserver en lieu sûr, ou à coller ici pour restaurer)</label><textarea id="bk" rows="4">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-a="export">Créer et copier</button><button data-a="import">Restaurer</button></div>`;
 }
 const shot=()=>hot?.snapshot(()=>({tab,actes:Actes.s,cot:Cotation.state(),draft,view,home,backup,date}));
-function cotation(){$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot,keepCote)}
+// La validation affichée suit toujours ce qui est enregistré sur la visite
+function cotation(){const c=Cotation.state().ctx;if(c)c.rec=recOf(S.days[c.date]||{},c.ids[0])||null;$('#head').innerHTML='<h1>Aide à la cotation</h1>';Cotation.mount($('#app'),()=>+S.zone||0,shot,keepCote,nextCote)}
 function actes(){$('#head').innerHTML=Actes.head();$('#app').innerHTML=Actes.body(+S.zone||0)}
 const STYLES={classique:['Classique','#f4f4f6','#a9a9b0','#2b5c8a'],tropical:['Tropical','#00a79d','#ff7a59','#ffc93c'],bonbon:['Bonbon','#ffb3d9','#a892ff','#8fe6c9'],electrique:['Électrique','#2b3bff','#ff4d6d','#c8ff3d']};
 const ICON={
@@ -308,8 +314,9 @@ const A={
   open:v=>{listY=scrollY;removing=null;view=v;draw();toTop()},back:()=>{view=null;draw();scrollTo(0,listY)},
   tab:v=>{tab=v;find='';view=draft=home=found=removing=null;msg='';draw();toTop()},day:v=>{const away=v<iso(new Date())||date<iso(new Date());date=v;draw();if(away)scrollTo(0,0)},undo:()=>{$('#toast').hidden=true;undo?.()},
   optim:()=>{const old=[...day().order];plan(true);draw();toast('Ordre recalculé',()=>{day().order=old;save();draw()})},
-  done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60}),
-  cote:v=>{tourY=scrollY;coteFrom(v);tab='cotation';msg='';draw();scrollTo(0,0)},totour:()=>{tab='tour';draw();scrollTo(0,tourY)},
+  done:v=>change('Visite faite',()=>{const d=new Date();day().done[v]=d.getHours()*60+d.getMinutes()+d.getSeconds()/60},`<button data-a="cote" data-v="${esc(v)}">Coter</button>`),
+  faites:()=>$('#faites').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),
+  cote:v=>{$('#toast').hidden=true;if(tab==='tour')tourY=scrollY;coteFrom(v);tab='cotation';msg='';draw();scrollTo(0,0)},totour:()=>{tab='tour';draw();scrollTo(0,tourY)},
   undone:v=>change('Visite remise à faire',()=>{delete day().done[v];if(day().cot)day().cot=day().cot.filter(r=>!r.ids.includes(v));day().order.unshift(v);day().order=[...new Set(day().order)]}),
   skip:v=>change('Visite retirée ce jour',()=>day().skip.push(v)),unskip:v=>change('Visite remise',()=>{const D=day();D.skip=D.skip.filter(x=>x!==v);D.order=[]}),
   up:v=>move(v,-1),down:v=>move(v,1),
