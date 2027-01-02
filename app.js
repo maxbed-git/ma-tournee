@@ -29,7 +29,7 @@ const opt=()=>({speed:+S.speed||25,park:+S.park||0});
 // Un passage avec une date est un soin unique ; sans date, il suit les jours de la semaine du patient
 const regular=p=>p.passes.filter(x=>x.date==null),single=p=>p.passes.filter(x=>x.date!=null).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const due=p=>p.passes.filter(x=>x.date!=null?x.date===date:p.days.includes(dayOf(date).getDay()));
-const visits=()=>S.patients.flatMap(p=>{const l=due(p);return l.filter(x=>!p.off||day().done[x.id]!=null).map(x=>({id:x.id,p,address:p.address,prio:!!p.prio&&(x===l[0]||!!x.from),care:x.care,single:x.date!=null,lat:p.lat,lon:p.lon,dur:+x.dur||10,from:mins(x.from),to:mins(x.to)}))});
+const visits=()=>S.patients.flatMap(p=>due(p).filter(x=>!p.off||day().done[x.id]!=null).map(x=>({id:x.id,p,address:p.address,care:x.care,single:x.date!=null,lat:p.lat,lon:p.lon,dur:+x.dur||10,from:mins(x.from),to:mins(x.to)})));
 function plan(force){
   const D=day(),all=visits(),act=all.filter(v=>!D.skip.includes(v.id)),by=new Map(act.map(v=>[v.id,v]));
   const done=act.filter(v=>D.done[v.id]!=null).sort((a,b)=>D.done[a.id]-D.done[b.id]),todo=act.filter(v=>D.done[v.id]==null);
@@ -96,7 +96,7 @@ const daysText=p=>!regular(p).length?'':p.days.length===7?'tous les jours':[1,2,
 const sw=p=>`<button class="sw" role="switch" aria-checked="${!p.off}" aria-label="${esc(full(p))} dans la tournée" data-a="power" data-v="${p.id}"><span>${p.off?'Arrêt':'Marche'}</span><i></i></button>`;
 function fiche(p){
   return `<button class="lk" data-a="back">‹ Tous les patients</button>
-  <div class="top fname"><h2>${esc(full(p))}</h2>${sw(p)}</div>${p.prio?'<span class="tag">Priorité</span>':''}
+  <div class="top fname"><h2>${esc(full(p))}</h2>${sw(p)}</div>
   <div class="acts">${callBtn(p,'Appeler')}${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button></div>
   <dl><dt>Téléphone</dt><dd>${dial(p.tel)?esc(telText(p.tel)):'<span class="soft">Non renseigné</span>'}</dd>
   <dt>Adresse</dt><dd>${esc(p.address)}${p.lat==null?'<div class="hot">Adresse non localisée</div>':p.approx?`<div class="soft">Position approchée : ${APPROX[p.approx]}</div>`:''}</dd>
@@ -110,7 +110,7 @@ function tour(){
   ${S.sat!==false?mapSvg(pl):''}${n?`<div class="sum"><span><b>${n}</b> visites</span>${list.length?`<span>${done.length?'reste ':''}<b>${r.dist.toFixed(1).replace('.',',')}</b> km</span><span>retour vers <b>${hm(r.end)}</b></span>`:'<span><b>Tournée terminée</b></span>'}</div>`:''}`;
   keepGround();
   const missing=[...(S.home.lat==null?[{name:'point de départ'}]:[]),...new Set([...done,...list].filter(v=>v.lat==null).map(v=>v.p))];
-  const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(full(v.p))}</strong>${v.p.prio?' <span class="tag">Priorité</span>':''}${v.single?' <span class="tag">Soin unique</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
+  const item=(v,i,s)=>`<li class="v ${s?'':'done'}"><div><time>${hm(s?s.begin:D.done[v.id])}</time><div class="soft">${s?v.dur+' min':'fait'}</div></div><div>${s?callBtn(v.p):''}<strong>${i+1}. ${esc(full(v.p))}</strong>${v.single?' <span class="tag">Soin unique</span>':''}<div>${esc(v.care)}</div>${s?`<div class="soft">${esc(v.p.address)}</div>`:''}${s&&v.p.note?`<div class="soft">${esc(v.p.note)}</div>`:''}${
     s?`${v.from!=null||v.to!=null?`<div class="soft">Arrivée souhaitée ${v.from!=null&&v.to!=null?`entre ${hm(v.from)} et ${hm(v.to)}`:v.to!=null?`avant ${hm(v.to)}`:`après ${hm(v.from)}`}</div>`:''}${s.late?`<div class="hot">En retard de ${span(s.late)}</div>`:''}</div>
     <div class="acts bar">${date===today?`<button data-a="done" data-v="${v.id}">Fait</button>`:''}${goBtn(v.p)}<button data-a="up" data-v="${v.id}" aria-label="Avancer" ${list[0]===v?'disabled':''}>↑</button><button data-a="down" data-v="${v.id}" aria-label="Reculer" ${list.at(-1)===v?'disabled':''}>↓</button><button data-a="skip" data-v="${v.id}">Retirer</button></div>`
     :`</div><button data-a="undone" data-v="${v.id}">Annuler</button>`}</li>`;
@@ -138,7 +138,7 @@ const passForm=(x,i)=>{
 const plain=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,' ').toLowerCase();
 function plist(){
   const q=plain(find).split(/\s+/).filter(Boolean),n=find.replace(/[\s.\-]/g,''),found=S.patients.filter(p=>{const t=plain(full(p)+' '+(p.address||''));return q.every(w=>t.includes(w))||/^\+?\d{2,}$/.test(n)&&dial(p.tel).includes(n)});
-  return found.length||!q.length?`<ol>${found.sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts"><button data-a="prio" data-v="${p.id}" aria-pressed="${!!p.prio}">Priorité</button>${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`:`<p role="status">Aucun patient trouvé pour « ${esc(find.trim())} ».</p>`;
+  return found.length||!q.length?`<ol>${found.sort((a,b)=>!!a.off-!!b.off||sortName(a).localeCompare(sortName(b),'fr',{sensitivity:'base',numeric:true})).map(p=>`<li class="v ${p.off?'off':''}" style="grid-template-columns:minmax(0,1fr)"><div><div class="top"><strong><button class="open" data-a="open" data-v="${p.id}">${esc(full(p))}</button></strong>${sw(p)}</div><div>${[...regular(p).map(x=>esc(x.care)+when(x)),...single(p).filter(x=>x.date>=iso(new Date())).map(x=>`<b>${dateText(x.date)}</b> : ${esc(x.care)}${when(x)}`)].join('<br>')||(p.passes.length?'Aucun soin à venir':'Aucun soin')}</div><div class="soft">${[esc(p.address),daysText(p)].filter(Boolean).join(' · ')}</div><div class="acts">${callBtn(p)}${goBtn(p)}</div></div></li>`).join('')}</ol>`:`<p role="status">Aucun patient trouvé pour « ${esc(find.trim())} ».</p>`;
 }
 // Le champ de recherche est au-dessus du début de la liste : on le découvre en tirant la liste vers le bas
 function toTop(){const f=$('.find');scrollTo(0,f&&!find?f.getBoundingClientRect().bottom+scrollY-parseFloat(getComputedStyle(document.body).paddingTop):0)}
@@ -290,7 +290,6 @@ const A={
   },
   nav:v=>{S.nav=v;save();draw()},
   power:v=>{const p=S.patients.find(p=>p.id===v);change(p.off?`${full(p)} est de nouveau dans la tournée`:`${full(p)} est à l’arrêt, sa fiche est conservée`,()=>{p.off=!p.off;reorder()})},
-  prio:v=>{const p=S.patients.find(p=>p.id===v);change(p.prio?'Priorité retirée':`${full(p)} passe en priorité`,()=>{p.prio=!p.prio;reorder()})},
   savep:async()=>{
     if(busy)return;
     msg='';removing=null;const d=draft;

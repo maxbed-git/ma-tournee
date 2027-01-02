@@ -20,9 +20,7 @@ const Planner=(()=>{
     const back=list.length?travel(pos,home,o):0;
     return {stops,dist:dist+(list.length?km(pos,home):0),drive:drive+back,late,wait,end:t+back};
   }
-  // Priorité : aucun patient ordinaire ne passe avant, sauf s'il tient avant l'heure « pas avant » du prioritaire.
-  const jumped=stops=>{let n=0;stops.forEach((p,i)=>{if(p.v.prio)for(let j=0;j<i;j++)if(!stops[j].v.prio&&stops[j].begin>=(p.v.from??0))n++});return n};
-  const score=(l,t,pos,home,o)=>{const s=simulate(l,t,pos,home,o);return jumped(s.stops)*1e5+s.late*100+s.drive+s.end*.2+s.wait*.05};
+  const score=(l,t,pos,home,o)=>{const s=simulate(l,t,pos,home,o);return s.late*100+s.drive+s.end*.2+s.wait*.05};
   function optimize(visits,t,pos,home,o){
     if(visits.length<2)return [...visits];
     const cost=l=>score(l,t,pos,home,o);
