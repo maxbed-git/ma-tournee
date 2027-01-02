@@ -94,7 +94,6 @@ function fiche(p){
   return `<button class="lk" data-a="back">‹ Tous les patients</button>
   <div class="top fname"><h2>${esc(full(p))}</h2>${sw(p)}</div>${p.prio?'<span class="tag">Priorité</span>':''}
   <div class="acts">${callBtn(p,'Appeler')}${goBtn(p)}<button data-a="edit" data-v="${p.id}">Modifier</button></div>
-  <button class="vcf" data-a="contact" data-v="${p.id}">Ajouter aux contacts</button>
   <dl><dt>Téléphone</dt><dd>${dial(p.tel)?esc(telText(p.tel)):'<span class="soft">Non renseigné</span>'}</dd>
   <dt>Adresse</dt><dd>${esc(p.address)}${p.lat==null?'<div class="hot">Adresse non localisée</div>':p.approx?`<div class="soft">Position approchée : ${APPROX[p.approx]}</div>`:''}</dd>
   <dt>Passages</dt><dd>${p.passes.map(x=>`<div>${esc(x.care)}${when(x)} · ${esc(x.dur)} min</div>`).join('')}</dd>
@@ -136,7 +135,7 @@ function patients(){
   <button data-a="addpass" style="margin-top:10px">Ajouter un passage</button>
   <label for="pnote">Note (code d’entrée, étage, matériel)</label><textarea id="pnote" data-f="note" rows="2">${esc(d.note)}</textarea>
   <div class="row" style="margin-top:16px"><button class="main" data-a="savep">Enregistrer</button><button data-a="cancel">Annuler</button></div>
-  ${d.isNew?'':`<button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
+  ${d.isNew?'':`<button class="vcf" data-a="contact">Ajouter aux contacts</button><p class="soft" style="margin:6px 0 0">Dans le menu de l’iPhone, choisissez Contacts, puis enregistrez. L’iPhone ne permet pas de le faire sans cette validation.</p><button class="del" data-a="del" data-v="${d.id}">Supprimer ce patient</button>${removing===d.id?`<div class="box" role="alertdialog" aria-labelledby="rmq"><p id="rmq"><b>Supprimer ${esc(full(d))} ?</b><br>Sa fiche et ses passages seront effacés. Pour le garder en mémoire, utilisez plutôt Marche/Arrêt.</p><div class="row"><button data-a="keep" id="keep">Annuler</button><button class="danger" data-a="delok" data-v="${d.id}">Supprimer</button></div></div>`:''}`}`;
 }
 let home=null,backup='';
 function settings(){
@@ -244,10 +243,11 @@ const A={
   edit:v=>{removing=null;draft=JSON.parse(JSON.stringify(S.patients.find(p=>p.id===v)));found=null;msg='';draw();scrollTo(0,0)},
   del:v=>{removing=v;draw();$('#keep').focus({preventScroll:true});$('.box').scrollIntoView({block:'nearest'})},keep:()=>{removing=null;draw()},
   delok:v=>{removing=draft=view=found=null;msg='';scrollTo(0,0);change('Patient supprimé',()=>S.patients=S.patients.filter(p=>p.id!==v))},
-  contact:async v=>{
-    const p=S.patients.find(p=>p.id===v),f=new File([vcard(p)],(full(p).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()||'contact')+'.vcf',{type:'text/vcard'});
+  contact:async()=>{
+    const p=draft;if(!p.name.trim())return toast('Indiquez un nom ou des initiales');
+    const f=new File([vcard(p)],(full(p).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()||'contact')+'.vcf',{type:'text/vcard'});
     if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Fiche contact créée, ouvrez-la pour l’ajouter');
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Fichier contact téléchargé, ouvrez-le pour l’enregistrer');
   },
   cancel:()=>{draft=found=removing=null;msg='';draw();scrollTo(0,0)},wd:v=>{v=+v;draft.days=draft.days.includes(v)?draft.days.filter(d=>d!==v):[...draft.days,v];draw()},
   addpass:()=>{draft.passes.push({id:uid(),care:'',dur:15,from:'',to:''});draw()},rmpass:v=>{draft.passes.splice(v,1);draw()},
